@@ -176,18 +176,20 @@ class DeckAggregator(
         } else {
             emptyList()
         }
-        val dupCount = dupGroups.sumOf { it.duplicateCount }
+        val groupCount = dupGroups.size
+        val totalInGroups = dupGroups.sumOf { 1 + it.duplicateCount }
         val subtitle = when {
             !analyzed -> "Buscar fotos duplicadas"
-            dupCount > 0 -> "$dupCount fotos duplicadas"
+            groupCount > 0 -> "$totalInGroups fotos en $groupCount grupos"
             else -> "Sin fotos duplicadas"
         }
+        val allGroupMembers = dupGroups.flatMap { g -> listOf(g.original) + g.duplicates }
         decks.add(
             Deck(
                 "duplicates", "Duplicados", subtitle,
-                DeckType.DUPLICATES, dupCount,
-                dupGroups.sumOf { g -> g.duplicates.sumOf { it.sizeBytes } },
-                reviewed = dupGroups.sumOf { g -> g.duplicates.count { it.id in decided } },
+                DeckType.DUPLICATES, totalInGroups,
+                allGroupMembers.sumOf { it.sizeBytes },
+                reviewed = allGroupMembers.count { it.id in decided },
             )
         )
 

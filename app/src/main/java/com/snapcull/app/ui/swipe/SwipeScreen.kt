@@ -14,12 +14,15 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,6 +129,18 @@ sealed interface SwipeItem {
     }
 }
 
+/** Miembro de un grupo de duplicados tal y como se muestra en la rejilla de comparación. */
+data class DuplicateMember(
+    val item: MediaItem,
+    val decidedStatus: MediaStatus? = null,
+)
+
+/** Grupo visible en la rejilla de comparación de duplicados. */
+data class DuplicateGroupUi(
+    val members: List<DuplicateMember>,
+    val suggestedOriginalId: Long,
+)
+
 enum class FilterType { ALL, PHOTOS, VIDEOS }
 
 data class MediaFilter(
@@ -224,6 +239,14 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     val availableYears: StateFlow<List<Int>> = _availableYears
     private val _availableMonths = MutableStateFlow<List<Int>>(emptyList())
     val availableMonths: StateFlow<List<Int>> = _availableMonths
+    private val _duplicateGroups = MutableStateFlow<List<DuplicateGroupUi>>(emptyList())
+    val duplicateGroups: StateFlow<List<DuplicateGroupUi>> = _duplicateGroups
+
+    /** Grupo tal cual viene del agregador, con los miembros aún pendientes (fuente). */
+    private data class DupSourceGroup(val suggestedOriginalId: Long, val members: List<MediaItem>)
+
+    private var duplicateSource: List<DupSourceGroup> = emptyList()
+    private val decidedStatus = mutableMapOf<Long, MediaStatus>()
 
     /**
      * Entrada de deshacer. Puede abarcar un ítem o un lote (decisión en bloque).
@@ -254,19 +277,41 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         if (_deck.value?.type != DeckType.DUPLICATES || _scanning.value) return
         viewModelScope.launch {
             val statuses = dao.all().associate { it.mediaId to it.status }
-            val list = aggregator.duplicateGroups(mode)
-                .filter { g ->
-                    when (statuses[g.original.id]) {
-                        MediaStatus.KEEP.name,
-                        MediaStatus.TRASH_QUEUED.name,
-                        MediaStatus.DELETED.name -> false
-                        else -> true
-                    }
-                }
-                .map { SwipeItem.Duplicates(it) }
-            allPending = list
+            duplicateSource = buildDuplicateSource(aggregator.duplicateGroups(mode), statuses)
+            allPending = duplicateSource.flatMap { it.members }.map { SwipeItem.Single(it) }
             rebuildFiltered()
             refreshDateOptions()
+        }
+    }
+
+    /** Construye la fuente de grupos descartando las fotos ya decididas en BD o en esta sesión. */
+    private fun buildDuplicateSource(
+        groups: List<DuplicateGroup>,
+        statuses: Map<Long, String>,
+    ): List<DupSourceGroup> = groups.mapNotNull { g ->
+        val members = (listOf(g.original) + g.duplicates).filter { m ->
+            val st = statuses[m.id]
+            val dbDecided = st == MediaStatus.KEEP.name ||
+                st == MediaStatus.TRASH_QUEUED.name ||
+                st == MediaStatus.DELETED.name
+            !dbDecided && m.id !in decidedIds
+        }
+        if (members.isEmpty()) null else DupSourceGroup(g.original.id, members)
+    }
+
+    /** Recalcula los grupos visibles en la rejilla de comparación (con su estado por foto). */
+    private fun rebuildDuplicateGroups() {
+        if (_deck.value?.type != DeckType.DUPLICATES) {
+            _duplicateGroups.value = emptyList()
+            return
+        }
+        _duplicateGroups.value = duplicateSource.mapNotNull { src ->
+            val members = src.members.map { m -> DuplicateMember(m, decidedStatus[m.id]) }
+            if (members.any { it.decidedStatus == null }) {
+                DuplicateGroupUi(members, src.suggestedOriginalId)
+            } else {
+                null
+            }
         }
     }
 
@@ -322,6 +367,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         _totalPhotos.value = photosInFilter
         _reviewedPhotos.value = photosInFilter - list.count { !it.displayItem.isVideo }
         _finished.value = list.isEmpty()
+        rebuildDuplicateGroups()
     }
 
     fun load(deckId: String) {
@@ -329,6 +375,8 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         loadedDeckId = deckId
         undoStack.clear()
         decidedIds.clear()
+        decidedStatus.clear()
+        duplicateSource = emptyList()
         _filter.value = MediaFilter()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -348,16 +396,10 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                             _scanning.value = false
                         }
                     }
-                    aggregator.duplicateGroups()
-                        .filter { g ->
-                            when (statuses[g.original.id]) {
-                                MediaStatus.KEEP.name,
-                                MediaStatus.TRASH_QUEUED.name,
-                                MediaStatus.DELETED.name -> false
-                                else -> true
-                            }
-                        }
-                        .map { SwipeItem.Duplicates(it) }
+                    // Rejilla de comparación: todos los miembros de cada grupo
+                    val groups = aggregator.duplicateGroups(settings.duplicateMode.value)
+                    duplicateSource = buildDuplicateSource(groups, statuses)
+                    duplicateSource.flatMap { it.members }.map { SwipeItem.Single(it) }
                 }
                 DeckType.BLURRY -> {
                     if (!aggregator.hasAnalyzedBlurry()) {
@@ -448,6 +490,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         if (undoStack.size > 10) undoStack.removeFirst()
         for (item in targets) {
             decidedIds.add(item.displayItem.id)
+            decidedStatus[item.displayItem.id] = status
             applyDecision(item, status)
         }
         rebuildFiltered()
@@ -463,6 +506,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         for (item in last.items) {
             revertDecision(item, last.revertStatus)
             decidedIds.remove(item.displayItem.id)
+            decidedStatus.remove(item.displayItem.id)
         }
         rebuildFiltered()
         _canUndo.value = undoStack.isNotEmpty()
@@ -546,6 +590,7 @@ fun SwipeScreen(
     val photosPerPage by (context.applicationContext as SnapCullApplication)
         .settings.photosPerPage.collectAsState()
     val duplicateMode by vm.duplicateMode.collectAsState()
+    val duplicateGroups by vm.duplicateGroups.collectAsState()
 
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
@@ -562,9 +607,10 @@ fun SwipeScreen(
     val showDateFilter = deck?.type != DeckType.ON_THIS_DAY && availableYears.size > 1
     val canFilter = deck != null && !isDuplicatesDeck && !scanning
 
+    val photosProgress = gridMode || isDuplicatesDeck
     val progressText: String? = when {
         scanning || finished -> null
-        gridMode -> if (totalPhotos > 0) "$reviewedPhotos / $totalPhotos" else null
+        photosProgress -> if (totalPhotos > 0) "$reviewedPhotos / $totalPhotos" else null
         items.isNotEmpty() -> "${reviewed + 1} / $total"
         else -> null
     }
@@ -649,12 +695,12 @@ fun SwipeScreen(
                 )
             }
             if (!finished && !scanning) {
-                val progress = if (gridMode) {
+                val progress = if (photosProgress) {
                     if (totalPhotos > 0) reviewedPhotos.toFloat() / totalPhotos else 0f
                 } else {
                     if (total > 0) (reviewed + 1f) / total else 0f
                 }
-                if (!gridMode || totalPhotos > 0) {
+                if (!photosProgress || totalPhotos > 0) {
                     LinearProgressIndicator(
                         progress = { progress.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -685,6 +731,15 @@ fun SwipeScreen(
                         onClear = { vm.clearFilters() },
                     )
                     finished -> FinishedDeck(onOpenReview)
+                    isDuplicatesDeck -> {
+                        DuplicateGroupsBoard(
+                            groups = duplicateGroups,
+                            onDecision = { item, status -> vm.decisionFor(SwipeItem.Single(item), status) },
+                            onInfo = { infoItem = SwipeItem.Single(it) },
+                            onPreview = { previewItem = SwipeItem.Single(it) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     gridMode -> {
                         val photos = items.filter { !it.displayItem.isVideo }.take(photosPerPage)
                         if (photos.isEmpty()) {
@@ -742,7 +797,7 @@ fun SwipeScreen(
                 IconButton(onClick = { vm.undo() }, enabled = canUndo) {
                     Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Deshacer")
                 }
-                if (!gridMode) {
+                if (!gridMode && !isDuplicatesDeck) {
                     IconButton(
                         onClick = { infoItem = if (infoItem == null) items.firstOrNull() else null },
                         enabled = !finished,
@@ -808,6 +863,158 @@ private fun DuplicateModeRow(mode: DuplicateMode, onChange: (DuplicateMode) -> U
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+}
+
+@Composable
+private fun DuplicateGroupsBoard(
+    groups: List<DuplicateGroupUi>,
+    onDecision: (MediaItem, MediaStatus) -> Unit,
+    onInfo: (MediaItem) -> Unit,
+    onPreview: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        itemsIndexed(
+            groups,
+            key = { _, g -> g.members.joinToString(",") { it.item.id.toString() } },
+        ) { index, group ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val pendingCount = group.members.count { it.decidedStatus == null }
+                val suffix = if (pendingCount < group.members.size) " · $pendingCount pendientes" else ""
+                Text(
+                    "Grupo ${index + 1} · ${group.members.size} fotos$suffix",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                val rows = group.members.chunked(2)
+                for (row in rows) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        for (member in row) {
+                            DuplicatePhotoCard(
+                                member = member,
+                                suggested = member.item.id == group.suggestedOriginalId,
+                                onDecision = onDecision,
+                                onInfo = onInfo,
+                                onPreview = onPreview,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuplicatePhotoCard(
+    member: DuplicateMember,
+    suggested: Boolean,
+    onDecision: (MediaItem, MediaStatus) -> Unit,
+    onInfo: (MediaItem) -> Unit,
+    onPreview: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val item = member.item
+    val decided = member.decidedStatus
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onPreview(item) },
+        ) {
+            AsyncImage(
+                model = item.uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (decided != null) 0.45f else 1f },
+            )
+            if (suggested) {
+                Text(
+                    "Original sugerida",
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                            RoundedCornerShape(6.dp),
+                        )
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            if (decided != null) {
+                val label = when (decided) {
+                    MediaStatus.KEEP -> "Conservada"
+                    MediaStatus.TRASH_QUEUED -> "En cola de borrado"
+                    MediaStatus.DELETED -> "Eliminada"
+                    else -> ""
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.25f)),
+                )
+                Text(
+                    label,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { onInfo(item) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Filled.Info, contentDescription = "Detalle", modifier = Modifier.size(20.dp))
+            }
+            FilledIconButton(
+                onClick = { onDecision(item, MediaStatus.TRASH_QUEUED) },
+                enabled = decided == null,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                ),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = "Enviar a la papelera",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            FilledIconButton(
+                onClick = { onDecision(item, MediaStatus.KEEP) },
+                enabled = decided == null,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Favorite,
+                    contentDescription = "Conservar",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
