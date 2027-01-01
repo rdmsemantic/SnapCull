@@ -284,4 +284,11 @@
 
     <string name="swipe_delete_overlay">EZABATU</string>
     <string name="swipe_keep_overlay">GORDE</string>
+
+    <string name="video_play">Erreproduzitu</string>
+    <string name="video_pause">Pausatu</string>
+    <string name="video_rewind_10">Atzera 10 s</string>
+    <string name="video_forward_10">Aurrera 10 s</string>
+    <string name="settings_loop_videos">Erreproduzitu bideoak begiztan</string>
+    <string name="settings_loop_videos_sub">Amaitzean, bideoa hasieratik hasten da.</string>
 </resources>

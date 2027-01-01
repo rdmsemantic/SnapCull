@@ -99,6 +99,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
     val excludedFolders: StateFlow<Set<String>> = settings.excludedFolders
     val pauseVideoInBackground: StateFlow<Boolean> = settings.pauseVideoInBackground
+    val loopVideos: StateFlow<Boolean> = settings.loopVideos
     val excludeFoldersFromDecks: StateFlow<Boolean> = settings.excludeFoldersFromDecks
     val weekStartsOnMonday: StateFlow<Boolean> = settings.weekStartsOnMonday
 
@@ -183,6 +184,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
     fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
     fun setPauseVideoInBackground(value: Boolean) = settings.setPauseVideoInBackground(value)
+    fun setLoopVideos(value: Boolean) = settings.setLoopVideos(value)
     fun setExcludeFoldersFromDecks(value: Boolean) = settings.setExcludeFoldersFromDecks(value)
     fun setWeekStartsOnMonday(value: Boolean) = settings.setWeekStartsOnMonday(value)
 }
@@ -206,6 +208,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val folders by vm.folders.collectAsState()
     val excludedFolders by vm.excludedFolders.collectAsState()
     val pauseVideoBg by vm.pauseVideoInBackground.collectAsState()
+    val loopVideos by vm.loopVideos.collectAsState()
     val excludeFromDecks by vm.excludeFoldersFromDecks.collectAsState()
     val weekMonday by vm.weekStartsOnMonday.collectAsState()
 
@@ -395,22 +398,42 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             // ---------------------------------------------------- Reproducción
             SectionTitle(stringResource(R.string.settings_playback))
             Card(Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_pause_bg), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.settings_pause_bg_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_pause_bg), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.settings_pause_bg_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = pauseVideoBg,
+                            onCheckedChange = { vm.setPauseVideoInBackground(it) },
                         )
                     }
-                    Switch(
-                        checked = pauseVideoBg,
-                        onCheckedChange = { vm.setPauseVideoInBackground(it) },
-                    )
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_loop_videos), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.settings_loop_videos_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = loopVideos,
+                            onCheckedChange = { vm.setLoopVideos(it) },
+                        )
+                    }
                 }
             }
 

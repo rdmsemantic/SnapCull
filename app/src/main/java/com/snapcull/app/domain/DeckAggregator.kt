@@ -347,7 +347,7 @@ class DeckAggregator(
     /** Resuelve cualquier mazo por id, incluidos los mensuales y los de categoría. */
     suspend fun deckById(id: String): Deck? = withContext(Dispatchers.IO) {
         if (id.startsWith("month_")) {
-            val all = repo.allItems()
+            val all = visibleItems()
             val (y, m) = parseMonthId(id)
             val items = all.filter { it.dateTaken > 0 && sameMonth(it.dateTaken, y, m) }
             if (items.isEmpty()) null

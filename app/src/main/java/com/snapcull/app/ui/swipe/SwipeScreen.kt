@@ -45,7 +45,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
@@ -627,6 +631,8 @@ fun SwipeScreen(
     val defaultFilter by vm.defaultFilter.collectAsState()
     val pauseVideoInBackground by (context.applicationContext as SnapCullApplication)
         .settings.pauseVideoInBackground.collectAsState()
+    val loopVideos by (context.applicationContext as SnapCullApplication)
+        .settings.loopVideos.collectAsState()
 
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
@@ -828,6 +834,7 @@ fun SwipeScreen(
                                 onSwipe = { vm.decision(it) },
                                 onOpenPreview = { previewItem = current },
                                 pauseInBackground = pauseVideoInBackground,
+                                loopVideos = loopVideos,
                             )
                         }
                     }
@@ -1729,6 +1736,7 @@ private fun SwipeCard(
     onSwipe: (MediaStatus) -> Unit,
     onOpenPreview: () -> Unit = {},
     pauseInBackground: Boolean = true,
+    loopVideos: Boolean = true,
 ) {
     val context = LocalContext.current
     val swipeThreshold by (context.applicationContext as SnapCullApplication)
@@ -1742,6 +1750,7 @@ private fun SwipeCard(
     val zoomed = scale > 1.01f
 
     var videoFailed by remember(item.id) { mutableStateOf(false) }
+    var isPlaying by remember(item.id) { mutableStateOf(true) }
 
     val exoPlayer = remember(item.id) {
         if (item.isVideo) {
@@ -1750,9 +1759,13 @@ private fun SwipeCard(
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         videoFailed = true
                     }
+
+                    override fun onIsPlayingChanged(playing: Boolean) {
+                        isPlaying = playing
+                    }
                 })
                 setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
-                repeatMode = Player.REPEAT_MODE_ONE
+                repeatMode = if (loopVideos) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                 volume = 0f
                 playWhenReady = true
                 prepare()
@@ -1763,6 +1776,10 @@ private fun SwipeCard(
     }
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer?.release() }
+    }
+    DisposableEffect(exoPlayer, loopVideos) {
+        exoPlayer?.repeatMode = if (loopVideos) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        onDispose { }
     }
 
     // Pausa la reproducción al pasar la app a segundo plano y la reanuda al volver.
@@ -1932,6 +1949,59 @@ private fun SwipeCard(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                     )
+                    // Controles de reproducción: -10 s, Play/Pausa, +10 s
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                RoundedCornerShape(28.dp),
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = {
+                            exoPlayer?.let { p ->
+                                p.seekTo((p.currentPosition - 10_000L).coerceAtLeast(0L))
+                            }
+                        }) {
+                            Icon(
+                                Icons.Filled.Replay10,
+                                contentDescription = stringResource(R.string.video_rewind_10),
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = {
+                            val p = exoPlayer ?: return@IconButton
+                            if (p.isPlaying) {
+                                p.pause()
+                            } else {
+                                if (p.playbackState == Player.STATE_ENDED) p.seekTo(0L)
+                                p.play()
+                            }
+                        }) {
+                            Icon(
+                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (isPlaying) R.string.video_pause else R.string.video_play
+                                ),
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = {
+                            exoPlayer?.let { p ->
+                                val dur = p.duration
+                                val target = p.currentPosition + 10_000L
+                                p.seekTo(if (dur > 0) target.coerceAtMost(dur) else target)
+                            }
+                        }) {
+                            Icon(
+                                Icons.Filled.Forward10,
+                                contentDescription = stringResource(R.string.video_forward_10),
+                                tint = Color.White,
+                            )
+                        }
+                    }
                 }
             } else {
                 AsyncImage(

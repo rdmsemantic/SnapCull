@@ -292,4 +292,11 @@
 
     <string name="swipe_delete_overlay">BORRAR</string>
     <string name="swipe_keep_overlay">CONSERVAR</string>
+
+    <string name="video_play">Reproducir</string>
+    <string name="video_pause">Pausar</string>
+    <string name="video_rewind_10">Retroceder 10 s</string>
+    <string name="video_forward_10">Avanzar 10 s</string>
+    <string name="settings_loop_videos">Reproducir vídeos en bucle</string>
+    <string name="settings_loop_videos_sub">Al terminar, el vídeo vuelve a empezar.</string>
 </resources>

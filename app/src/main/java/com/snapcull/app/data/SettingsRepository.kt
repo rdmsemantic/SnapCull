@@ -181,6 +181,15 @@ class SettingsRepository(context: Context) {
         }.getOrNull()
     }
 
+    /** Reproducir vídeos en bucle al terminar. */
+    private val _loopVideos = MutableStateFlow(prefs.getBoolean(KEY_LOOP_VIDEOS, true))
+    val loopVideos: StateFlow<Boolean> = _loopVideos
+
+    fun setLoopVideos(value: Boolean) {
+        _loopVideos.value = value
+        prefs.edit().putBoolean(KEY_LOOP_VIDEOS, value).apply()
+    }
+
     /** En Estadísticas, mostrar la semana natural empezando en lunes. */
     private val _weekStartsOnMonday = MutableStateFlow(
         prefs.getBoolean(KEY_WEEK_MONDAY, Calendar.getInstance().firstDayOfWeek == Calendar.MONDAY)
@@ -254,6 +263,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_WEEK_MONDAY = "week_starts_monday"
         private const val KEY_PALETTE = "theme_palette"
         private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_LOOP_VIDEOS = "loop_videos"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)

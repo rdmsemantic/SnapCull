@@ -146,7 +146,7 @@ private fun FolderCard(deck: Deck, onOpen: (String) -> Unit) {
                 Text(
                     deck.title,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(

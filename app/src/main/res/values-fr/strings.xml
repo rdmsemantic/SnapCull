@@ -284,4 +284,11 @@
 
     <string name="swipe_delete_overlay">SUPPRIMER</string>
     <string name="swipe_keep_overlay">GARDER</string>
+
+    <string name="video_play">Lire</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_rewind_10">Reculer de 10 s</string>
+    <string name="video_forward_10">Avancer de 10 s</string>
+    <string name="settings_loop_videos">Lire les vidéos en boucle</string>
+    <string name="settings_loop_videos_sub">À la fin, la vidéo recommence.</string>
 </resources>
