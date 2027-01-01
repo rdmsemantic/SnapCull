@@ -8,7 +8,7 @@ enum class MediaStatus { PENDING, KEEP, TRASH_QUEUED, DELETED }
 /** Tipo de mazo de revisión. */
 enum class DeckType {
     ALL, DATE, MONTH, SCREENSHOTS, HEAVY_VIDEOS, ON_THIS_DAY, WHATSAPP, DUPLICATES,
-    TYPE, GIF, STICKERS, MEMES, DOWNLOADS, BLURRY, KEPT,
+    TYPE, GIF, STICKERS, MEMES, DOWNLOADS, BLURRY, KEPT, FOLDERS, FOLDER,
 }
 
 /** Meses de un año (para el desglose de "Por fecha"). */

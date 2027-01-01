@@ -1,5 +1,6 @@
 package com.snapcull.app.domain
 
+import android.util.Base64
 import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
@@ -20,6 +21,8 @@ import java.util.Locale
 
 const val DECK_DATE = "date"
 const val DECK_TYPE = "type"
+const val DECK_FOLDERS = "folders"
+private const val FOLDER_ID_PREFIX = "folder_"
 
 /** Ventana temporal para considerar dos fotos como posible ráfaga (modo similares). */
 private const val SIMILAR_WINDOW_MS = 10 * 60 * 1000L
@@ -96,6 +99,21 @@ class DeckAggregator(
                     monthDecks.sumOf { it.count },
                     monthDecks.sumOf { it.totalBytes },
                     reviewed = monthDecks.sumOf { it.reviewed },
+                )
+            )
+        }
+
+        // "Por carpeta": desglose por carpeta (ver [folderDecks])
+        val folderDecks = buildFolderDecks(all, decided)
+        if (folderDecks.isNotEmpty()) {
+            decks.add(
+                Deck(
+                    DECK_FOLDERS, "Por carpeta",
+                    "${folderDecks.size} carpetas",
+                    DeckType.FOLDERS,
+                    folderDecks.sumOf { it.count },
+                    folderDecks.sumOf { it.totalBytes },
+                    reviewed = folderDecks.sumOf { it.reviewed },
                 )
             )
         }
@@ -180,7 +198,11 @@ class DeckAggregator(
         val all = repo.allItems()
         when (deck.type) {
             DeckType.ALL -> all
-            DeckType.DATE, DeckType.TYPE -> emptyList()
+            DeckType.DATE, DeckType.TYPE, DeckType.FOLDERS -> emptyList()
+            DeckType.FOLDER -> {
+                val path = decodeFolderId(deck.id) ?: return@withContext emptyList()
+                all.filter { folderKey(it) == path }
+            }
             DeckType.KEPT -> {
                 val keptIds = dao.byStatus(MediaStatus.KEEP.name).map { it.mediaId }.toSet()
                 all.filter { it.id in keptIds }
@@ -318,10 +340,50 @@ class DeckAggregator(
             )
         } else if (id.startsWith("type_")) {
             typeDecks().firstOrNull { it.id == id }
+        } else if (id.startsWith(FOLDER_ID_PREFIX)) {
+            folderDecks().firstOrNull { it.id == id }
         } else {
             getDecks().firstOrNull { it.id == id }
         }
     }
+
+    /** Desglose de "Por carpeta": una entrada por carpeta (ordenadas por tamaño). */
+    suspend fun folderDecks(): List<Deck> = withContext(Dispatchers.IO) {
+        buildFolderDecks(repo.allItems(), decidedIds())
+    }
+
+    private fun folderKey(item: MediaItem): String =
+        item.relativePath.trimEnd('/').ifBlank { "(raíz)" }
+
+    private fun folderId(path: String): String {
+        val encoded = Base64.encodeToString(
+            path.toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        return FOLDER_ID_PREFIX + encoded
+    }
+
+    private fun decodeFolderId(id: String): String? {
+        if (!id.startsWith(FOLDER_ID_PREFIX)) return null
+        return runCatching {
+            val bytes = Base64.decode(
+                id.removePrefix(FOLDER_ID_PREFIX),
+                Base64.URL_SAFE or Base64.NO_PADDING,
+            )
+            String(bytes, Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    private fun buildFolderDecks(all: List<MediaItem>, decided: Set<Long>): List<Deck> =
+        all.groupBy { folderKey(it) }
+            .map { (path, items) ->
+                Deck(
+                    folderId(path), path, "${items.size} elementos",
+                    DeckType.FOLDER, items.size, items.sumOf { it.sizeBytes },
+                    reviewed = items.count { it.id in decided },
+                )
+            }
+            .sortedByDescending { it.totalBytes }
 
     private fun categoryTitle(type: DeckType): String = when (type) {
         DeckType.GIF -> "Animaciones (GIF)"

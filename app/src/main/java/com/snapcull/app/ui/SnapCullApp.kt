@@ -5,9 +5,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.snapcull.app.domain.DECK_DATE
+import com.snapcull.app.domain.DECK_FOLDERS
 import com.snapcull.app.domain.DECK_TYPE
 import com.snapcull.app.ui.dates.DatesScreen
 import com.snapcull.app.ui.decks.DecksScreen
+import com.snapcull.app.ui.folders.FoldersScreen
 import com.snapcull.app.ui.onboarding.OnboardingScreen
 import com.snapcull.app.ui.review.ReviewScreen
 import com.snapcull.app.ui.settings.SettingsScreen
@@ -22,6 +24,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val DATES = "dates"
     const val TYPES = "types"
+    const val FOLDERS = "folders"
 
     fun swipe(deckId: String) = "swipe/$deckId"
 }
@@ -46,6 +49,7 @@ fun SnapCullApp() {
                     when (deckId) {
                         DECK_DATE -> navController.navigate(Routes.DATES)
                         DECK_TYPE -> navController.navigate(Routes.TYPES)
+                        DECK_FOLDERS -> navController.navigate(Routes.FOLDERS)
                         else -> navController.navigate(Routes.swipe(deckId))
                     }
                 },
@@ -63,6 +67,12 @@ fun SnapCullApp() {
             TypesScreen(
                 onBack = { navController.popBackStack() },
                 onOpenCategory = { categoryId -> navController.navigate(Routes.swipe(categoryId)) },
+            )
+        }
+        composable(Routes.FOLDERS) {
+            FoldersScreen(
+                onBack = { navController.popBackStack() },
+                onOpenFolder = { folderId -> navController.navigate(Routes.swipe(folderId)) },
             )
         }
         composable(Routes.SWIPE) { backStackEntry ->

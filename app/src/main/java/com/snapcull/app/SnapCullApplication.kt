@@ -1,6 +1,10 @@
 package com.snapcull.app
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.gif.GifDecoder
 import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.TrashRepository
@@ -14,7 +18,7 @@ import kotlinx.coroutines.SupervisorJob
  * Contenedor manual de dependencias (sin framework DI en el MVP).
  * Todos los ViewModels acceden a las dependencias a través de esta Application.
  */
-class SnapCullApplication : Application() {
+class SnapCullApplication : Application(), SingletonImageLoader.Factory {
     val database: SnapCullDatabase by lazy { SnapCullDatabase.get(this) }
     val mediaStore: MediaStoreRepository by lazy { MediaStoreRepository(this) }
     val trashRepository: TrashRepository by lazy { TrashRepository(this) }
@@ -26,4 +30,13 @@ class SnapCullApplication : Application() {
      * (p. ej. guardar una decisión de swipe justo antes de pulsar atrás).
      */
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * ImageLoader global de Coil con soporte para GIF / WebP animados
+     * (en Coil 3 no viene activado por defecto).
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(GifDecoder.Factory()) }
+            .build()
 }
