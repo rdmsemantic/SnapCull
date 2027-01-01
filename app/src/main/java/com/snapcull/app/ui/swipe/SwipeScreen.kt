@@ -1871,17 +1871,25 @@ internal fun InfoOverlay(
             }
             Spacer(Modifier.height(16.dp))
             val context = LocalContext.current
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = onClose) { Text("Cerrar") }
-                OutlinedButton(onClick = { com.snapcull.app.ui.util.shareMedia(context, item) }) {
-                    Text("Compartir")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(onClick = onClose) { Text("Cerrar") }
+                    OutlinedButton(onClick = { com.snapcull.app.ui.util.shareMedia(context, item) }) {
+                        Text("Compartir")
+                    }
                 }
-                OutlinedButton(onClick = { com.snapcull.app.ui.util.openInGallery(context, item) }) {
-                    Text("Abrir en galería")
+                OutlinedButton(
+                    onClick = { com.snapcull.app.ui.util.openInGallery(context, item) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Ver en galería")
                 }
             }
         }
