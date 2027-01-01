@@ -8,6 +8,7 @@ import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.db.MediaBlurEntity
 import com.snapcull.app.data.db.MediaDao
+import com.snapcull.app.data.db.MediaFaceEntity
 import com.snapcull.app.data.db.MediaHashEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
@@ -39,6 +40,8 @@ private val CATEGORY_IDS = mapOf(
     DeckType.MEMES to "type_memes",
     DeckType.DOWNLOADS to "type_downloads",
     DeckType.BLURRY to "type_blurry",
+    DeckType.PORTRAITS to "type_portraits",
+    DeckType.GROUPS to "type_groups",
 )
 
 /**
@@ -53,6 +56,7 @@ class DeckAggregator(
     private val dao: MediaDao,
     private val settings: SettingsRepository,
     private val resourcesProvider: () -> Resources,
+    private val faceDetector: FaceDetector,
 ) {
     private val detector = DuplicateDetector(repo)
     private val typeClassifier = TypeClassifier(repo)
@@ -239,6 +243,15 @@ class DeckAggregator(
                     emptyList()
                 }
             }
+            DeckType.PORTRAITS, DeckType.GROUPS -> {
+                val analysisAll = analysisItems(all)
+                val faceMap = dao.allFaces().associateBy { it.mediaId }
+                if (isFaceAnalyzed(analysisAll, faceMap)) {
+                    faceItemsFrom(analysisAll, faceMap, deck.type == DeckType.GROUPS)
+                } else {
+                    emptyList()
+                }
+            }
             DeckType.WHATSAPP ->
                 all.filter { isWhatsApp(it) }
             DeckType.HEAVY_VIDEOS ->
@@ -272,6 +285,7 @@ class DeckAggregator(
         val order = listOf(
             DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
             DeckType.MEMES, DeckType.DOWNLOADS,
+            DeckType.PORTRAITS, DeckType.GROUPS,
         )
         val r = res()
         val decks = order.mapNotNull { type ->
@@ -283,6 +297,31 @@ class DeckAggregator(
                 reviewed = items.count { it.id in decided },
             )
         }.toMutableList()
+
+        // Retratos y Fotos en grupo: escaneo de caras bajo demanda
+        val faceAll = analysisItems(all)
+        val faceMap = dao.allFaces().associateBy { it.mediaId }
+        if (isFaceAnalyzed(faceAll, faceMap)) {
+            for (ft in listOf(DeckType.PORTRAITS, DeckType.GROUPS)) {
+                val list = faceItemsFrom(faceAll, faceMap, ft == DeckType.GROUPS)
+                decks.add(
+                    Deck(
+                        CATEGORY_IDS.getValue(ft), categoryTitle(ft),
+                        elems(list.size), ft, list.size, list.sumOf { it.sizeBytes },
+                        reviewed = list.count { it.id in decided },
+                    )
+                )
+            }
+        } else {
+            for (ft in listOf(DeckType.PORTRAITS, DeckType.GROUPS)) {
+                decks.add(
+                    Deck(
+                        CATEGORY_IDS.getValue(ft), categoryTitle(ft),
+                        r.getString(R.string.deck_analyze), ft, 0, 0L,
+                    )
+                )
+            }
+        }
 
         // Posiblemente borrosas: escaneo bajo demanda (como duplicados)
         val analysisAll = analysisItems(all)
@@ -331,6 +370,42 @@ class DeckAggregator(
             b != null && b.sizeBytes == img.sizeBytes && b.dateTaken == img.dateTaken
         }
     }
+
+    // --------------------------------------------------------------- caras
+
+    suspend fun hasAnalyzedFaces(): Boolean = withContext(Dispatchers.IO) {
+        val all = analysisItems(visibleItems())
+        isFaceAnalyzed(all, dao.allFaces().associateBy { it.mediaId })
+    }
+
+    suspend fun scanFaces(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) =
+        withContext(Dispatchers.IO) {
+            val all = analysisItems(visibleItems())
+            val cached = dao.allFaces().associateBy { it.mediaId }
+            val newFaces = faceDetector.computeFaces(all, cached, onProgress)
+            if (newFaces.isNotEmpty()) dao.upsertFaces(newFaces)
+        }
+
+    private fun isFaceAnalyzed(items: List<MediaItem>, map: Map<Long, MediaFaceEntity>): Boolean {
+        val images = items.filter { !it.isVideo }
+        if (images.isEmpty()) return true
+        return images.all { img ->
+            val f = map[img.id]
+            f != null && f.sizeBytes == img.sizeBytes && f.dateTaken == img.dateTaken
+        }
+    }
+
+    private fun faceItemsFrom(
+        items: List<MediaItem>,
+        map: Map<Long, MediaFaceEntity>,
+        groups: Boolean,
+    ): List<MediaItem> =
+        items.filter { img ->
+            if (img.isVideo) return@filter false
+            val f = map[img.id] ?: return@filter false
+            if (f.sizeBytes != img.sizeBytes || f.dateTaken != img.dateTaken) return@filter false
+            if (groups) f.faceCount >= 2 else f.faceCount == 1
+        }
 
     private fun blurryItemsFrom(
         items: List<MediaItem>,
@@ -413,6 +488,8 @@ class DeckAggregator(
         DeckType.MEMES -> res().getString(R.string.cat_memes)
         DeckType.DOWNLOADS -> res().getString(R.string.cat_downloads)
         DeckType.BLURRY -> res().getString(R.string.cat_blurry)
+        DeckType.PORTRAITS -> res().getString(R.string.cat_portraits)
+        DeckType.GROUPS -> res().getString(R.string.cat_groups)
         else -> ""
     }
 
@@ -452,10 +529,12 @@ class DeckAggregator(
         val orphanHashes = dao.allHashes().map { it.mediaId }.filter { it !in valid }
         val orphanBlur = dao.allBlur().map { it.mediaId }.filter { it !in valid }
         val orphanGeo = dao.allGeo().map { it.mediaId }.filter { it !in valid }
+        val orphanFaces = dao.allFaces().map { it.mediaId }.filter { it !in valid }
         orphanStates.chunked(500).forEach { dao.deleteStates(it) }
         orphanHashes.chunked(500).forEach { dao.deleteHashes(it) }
         orphanBlur.chunked(500).forEach { dao.deleteBlur(it) }
         orphanGeo.chunked(500).forEach { dao.deleteGeo(it) }
+        orphanFaces.chunked(500).forEach { dao.deleteFaces(it) }
     }
 
     /**

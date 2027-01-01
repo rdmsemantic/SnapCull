@@ -142,7 +142,7 @@
     <string name="settings_reset_stats">Restablecer estadísticas de ahorro</string>
     <string name="settings_reset_stats_sub">%1$s liberados · %2$s</string>
     <string name="settings_reset_all">Restablecer todo</string>
-    <string name="settings_reset_all_sub">Borra decisiones y todos los análisis (duplicados y borrosas)</string>
+    <string name="settings_reset_all_sub">Borra decisiones y todos los análisis (duplicados, borrosas y caras)</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Sistema</string>
@@ -299,4 +299,12 @@
     <string name="video_forward_10">Avanzar 10 s</string>
     <string name="settings_loop_videos">Reproducir vídeos en bucle</string>
     <string name="settings_loop_videos_sub">Al terminar, el vídeo vuelve a empezar.</string>
+
+    <string name="cat_portraits">Retratos</string>
+    <string name="cat_groups">Fotos en grupo</string>
+    <string name="scanning_faces">Analizando rostros en las fotos…</string>
+    <string name="settings_reset_faces">Restablecer análisis de caras</string>
+    <string name="settings_reset_faces_sub">%1$s · se re-escaneará al abrir Retratos o Fotos en grupo</string>
+    <string name="dialog_reset_faces_title">¿Restablecer análisis de caras?</string>
+    <string name="dialog_reset_faces_msg">Se borrarán los resultados de detección de caras. La próxima vez que abras Retratos o Fotos en grupo se volverá a analizar.</string>
 </resources>

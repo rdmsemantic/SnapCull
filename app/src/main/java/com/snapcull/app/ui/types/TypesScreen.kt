@@ -23,7 +23,9 @@ import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Gif
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material3.Card
@@ -179,6 +181,8 @@ private fun categoryIcon(type: DeckType): ImageVector = when (type) {
     DeckType.SCREENSHOTS -> Icons.Filled.PhotoCamera
     DeckType.MEMES -> Icons.Filled.EmojiEmotions
     DeckType.DOWNLOADS -> Icons.Filled.Download
+    DeckType.PORTRAITS -> Icons.Filled.Face
+    DeckType.GROUPS -> Icons.Filled.Groups
     DeckType.BLURRY -> Icons.Filled.BlurOn
     else -> Icons.Filled.Category
 }

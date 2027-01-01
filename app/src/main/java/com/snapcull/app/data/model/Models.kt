@@ -9,6 +9,7 @@ enum class MediaStatus { PENDING, KEEP, TRASH_QUEUED, DELETED }
 enum class DeckType {
     ALL, DATE, MONTH, SCREENSHOTS, HEAVY_VIDEOS, ON_THIS_DAY, WHATSAPP, DUPLICATES,
     TYPE, GIF, STICKERS, MEMES, DOWNLOADS, BLURRY, KEPT, FOLDERS, FOLDER,
+    PORTRAITS, GROUPS,
 }
 
 /** Meses de un año (para el desglose de "Por fecha"). */

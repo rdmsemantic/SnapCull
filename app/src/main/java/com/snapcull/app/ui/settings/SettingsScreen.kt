@@ -85,6 +85,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val hashCount: StateFlow<Int> = _hashCount
     private val _blurCount = MutableStateFlow(0)
     val blurCount: StateFlow<Int> = _blurCount
+    private val _faceCount = MutableStateFlow(0)
+    val faceCount: StateFlow<Int> = _faceCount
     private val _stats = MutableStateFlow<StatsEntity?>(null)
     val stats: StateFlow<StatsEntity?> = _stats
 
@@ -134,6 +136,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _stateCount.value = dao.countStates()
             _hashCount.value = dao.countHashes()
             _blurCount.value = dao.countBlur()
+            _faceCount.value = runCatching { dao.countFaces() }.getOrDefault(0)
             _stats.value = runCatching { dao.stats() }.getOrNull()
         }
     }
@@ -159,6 +162,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun resetFaces() {
+        viewModelScope.launch {
+            dao.clearFaces()
+            refreshCounts()
+        }
+    }
+
     fun resetStats() {
         viewModelScope.launch {
             dao.clearStats()
@@ -173,6 +183,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             dao.clearHashes()
             dao.clearBlur()
             dao.clearGeo()
+            dao.clearFaces()
             refreshCounts()
         }
     }
@@ -198,6 +209,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val stateCount by vm.stateCount.collectAsState()
     val hashCount by vm.hashCount.collectAsState()
     val blurCount by vm.blurCount.collectAsState()
+    val faceCount by vm.faceCount.collectAsState()
     val stats by vm.stats.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val appPalette by vm.appPalette.collectAsState()
@@ -269,6 +281,12 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                     )
                     HorizontalDivider()
                     SettingRow(
+                        title = stringResource(R.string.settings_reset_faces),
+                        subtitle = stringResource(R.string.settings_reset_faces_sub, pluralStringResource(R.plurals.analyzed_photos_count, faceCount, faceCount)),
+                        onClick = { confirm = ResetConfirmation.FACES },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
                         title = stringResource(R.string.settings_reset_stats),
                         subtitle = stringResource(R.string.settings_reset_stats_sub, formatBytes(stats?.freedBytes ?: 0L), pluralStringResource(R.plurals.deleted_files_count, stats?.deletedCount ?: 0, stats?.deletedCount ?: 0)),
                         onClick = { confirm = ResetConfirmation.STATS },
@@ -276,7 +294,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                     HorizontalDivider()
                     SettingRow(
                         title = stringResource(R.string.settings_reset_all),
-                        subtitle = stringResource(R.string.settings_reset_all_sub),
+                        subtitle = stringResource(R.string.settings_reset_all_sub), // incluye caras
                         onClick = { confirm = ResetConfirmation.ALL },
                     )
                 }
@@ -644,6 +662,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                             ResetConfirmation.REVIEW -> vm.resetReview()
                             ResetConfirmation.DUPLICATES -> vm.resetDuplicates()
                             ResetConfirmation.BLUR -> vm.resetBlur()
+                            ResetConfirmation.FACES -> vm.resetFaces()
                             ResetConfirmation.STATS -> vm.resetStats()
                             ResetConfirmation.ALL -> vm.resetAll()
                         }
@@ -662,6 +681,7 @@ private enum class ResetConfirmation(@StringRes val titleRes: Int, @StringRes va
     REVIEW(R.string.dialog_reset_review_title, R.string.dialog_reset_review_msg),
     DUPLICATES(R.string.dialog_reset_duplicates_title, R.string.dialog_reset_duplicates_msg),
     BLUR(R.string.dialog_reset_blur_title, R.string.dialog_reset_blur_msg),
+    FACES(R.string.dialog_reset_faces_title, R.string.dialog_reset_faces_msg),
     STATS(R.string.dialog_reset_stats_title, R.string.dialog_reset_stats_msg),
     ALL(R.string.dialog_reset_all_title, R.string.dialog_reset_all_msg),
 }

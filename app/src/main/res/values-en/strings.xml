@@ -136,7 +136,7 @@
     <string name="settings_reset_stats">Reset savings statistics</string>
     <string name="settings_reset_stats_sub">%1$s freed · %2$s</string>
     <string name="settings_reset_all">Reset everything</string>
-    <string name="settings_reset_all_sub">Erases decisions and all analyses (duplicates and blurry)</string>
+    <string name="settings_reset_all_sub">Erases decisions and all analyses (duplicates, blurry and faces)</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
@@ -291,4 +291,12 @@
     <string name="video_forward_10">Forward 10 s</string>
     <string name="settings_loop_videos">Loop videos</string>
     <string name="settings_loop_videos_sub">When finished, the video starts again.</string>
+
+    <string name="cat_portraits">Portraits</string>
+    <string name="cat_groups">Group photos</string>
+    <string name="scanning_faces">Scanning faces in photos…</string>
+    <string name="settings_reset_faces">Reset face analysis</string>
+    <string name="settings_reset_faces_sub">%1$s · it will be rescanned when opening Portraits or Group photos</string>
+    <string name="dialog_reset_faces_title">Reset face analysis?</string>
+    <string name="dialog_reset_faces_msg">Face detection results will be erased. The next time you open Portraits or Group photos it will be analyzed again.</string>
 </resources>

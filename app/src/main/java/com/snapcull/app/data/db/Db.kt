@@ -65,6 +65,18 @@ data class MediaGeoEntity(
     val countryName: String? = null,
 )
 
+/**
+ * Resultado del análisis de caras de una imagen (para Retratos y Fotos en grupo).
+ * faceCount < 0 indica que no se pudo analizar.
+ */
+@Entity(tableName = "media_face")
+data class MediaFaceEntity(
+    @PrimaryKey val mediaId: Long,
+    val sizeBytes: Long,
+    val dateTaken: Long,
+    val faceCount: Int,
+)
+
 /** Estadísticas acumuladas de limpieza (fila única, id = 1). */
 @Entity(tableName = "media_stats")
 data class StatsEntity(
@@ -179,6 +191,21 @@ interface MediaDao {
 
     @Query("SELECT COUNT(*) FROM media_geo WHERE countryCode IS NOT NULL")
     suspend fun countGeoLocated(): Int
+
+    @Query("SELECT * FROM media_face")
+    suspend fun allFaces(): List<MediaFaceEntity>
+
+    @Upsert
+    suspend fun upsertFaces(items: List<MediaFaceEntity>)
+
+    @Query("DELETE FROM media_face")
+    suspend fun clearFaces()
+
+    @Query("DELETE FROM media_face WHERE mediaId IN (:ids)")
+    suspend fun deleteFaces(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM media_face")
+    suspend fun countFaces(): Int
 }
 
 fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
@@ -192,8 +219,9 @@ fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
     entities = [
         MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class,
         StatsEntity::class, DailyStatsEntity::class, MediaGeoEntity::class,
+        MediaFaceEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class SnapCullDatabase : RoomDatabase() {
@@ -271,13 +299,26 @@ abstract class SnapCullDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_face` (" +
+                        "`mediaId` INTEGER NOT NULL, " +
+                        "`sizeBytes` INTEGER NOT NULL, " +
+                        "`dateTaken` INTEGER NOT NULL, " +
+                        "`faceCount` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`mediaId`))"
+                )
+            }
+        }
+
         fun get(context: Context): SnapCullDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SnapCullDatabase::class.java,
                     "snapcull.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
     }
 }

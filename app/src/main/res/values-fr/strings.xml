@@ -136,7 +136,7 @@
     <string name="settings_reset_stats">Réinitialiser les statistiques d\'économie</string>
     <string name="settings_reset_stats_sub">%1$s libérés · %2$s</string>
     <string name="settings_reset_all">Tout réinitialiser</string>
-    <string name="settings_reset_all_sub">Efface les décisions et toutes les analyses (doublons et flou)</string>
+    <string name="settings_reset_all_sub">Efface les décisions et toutes les analyses (doublons, flou et visages)</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_theme">Thème</string>
     <string name="theme_system">Système</string>
@@ -291,4 +291,12 @@
     <string name="video_forward_10">Avancer de 10 s</string>
     <string name="settings_loop_videos">Lire les vidéos en boucle</string>
     <string name="settings_loop_videos_sub">À la fin, la vidéo recommence.</string>
+
+    <string name="cat_portraits">Portraits</string>
+    <string name="cat_groups">Photos de groupe</string>
+    <string name="scanning_faces">Analyse des visages dans les photos…</string>
+    <string name="settings_reset_faces">Réinitialiser l\'analyse des visages</string>
+    <string name="settings_reset_faces_sub">%1$s · relancée à l\'ouverture de Portraits ou Photos de groupe</string>
+    <string name="dialog_reset_faces_title">Réinitialiser l\'analyse des visages ?</string>
+    <string name="dialog_reset_faces_msg">Les résultats de détection des visages seront effacés. La prochaine fois que vous ouvrirez Portraits ou Photos de groupe, l\'analyse sera refaite.</string>
 </resources>

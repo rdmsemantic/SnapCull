@@ -29,9 +29,11 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gif
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
@@ -346,4 +348,6 @@ private fun deckIcon(type: DeckType): ImageVector = when (type) {
     DeckType.KEPT -> Icons.Filled.Favorite
     DeckType.FOLDERS -> Icons.Filled.Folder
     DeckType.FOLDER -> Icons.Filled.Folder
+    DeckType.PORTRAITS -> Icons.Filled.Face
+    DeckType.GROUPS -> Icons.Filled.Groups
 }

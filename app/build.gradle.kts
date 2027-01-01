@@ -32,6 +32,11 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+
+        // MediaPipe incluye librerías nativas grandes: limitar a arm64 (móviles modernos) y x86_64 (emulador)
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -84,6 +89,7 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.appcompat)
+    implementation(libs.mlkit.face.detection)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

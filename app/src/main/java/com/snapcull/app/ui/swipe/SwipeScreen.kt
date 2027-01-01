@@ -442,6 +442,28 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }.map { SwipeItem.Single(it) }
                 }
+                DeckType.PORTRAITS, DeckType.GROUPS -> {
+                    if (!aggregator.hasAnalyzedFaces()) {
+                        _scanning.value = true
+                        _scanProgress.value = 0 to 0
+                        try {
+                            aggregator.scanFaces { done, total ->
+                                _scanProgress.value = done to total
+                            }
+                        } finally {
+                            _scanning.value = false
+                        }
+                    }
+                    val all = d.let { aggregator.itemsFor(it) }
+                    all.filter { m ->
+                        when (statuses[m.id]) {
+                            MediaStatus.KEEP.name,
+                            MediaStatus.TRASH_QUEUED.name,
+                            MediaStatus.DELETED.name -> false
+                            else -> true
+                        }
+                    }.map { SwipeItem.Single(it) }
+                }
                 DeckType.KEPT -> {
                     // Las conservadas ya están "decididas": aquí se muestran todas
                     // para poder restaurarlas a pendientes o enviarlas a la papelera.
@@ -774,10 +796,10 @@ fun SwipeScreen(
                     scanning -> ScanningState(
                         done = scanProgress.first,
                         total = scanProgress.second,
-                        message = if (deck?.type == DeckType.BLURRY) {
-                            stringResource(R.string.scanning_blur)
-                        } else {
-                            stringResource(R.string.scanning_duplicates)
+                        message = when (deck?.type) {
+                            DeckType.BLURRY -> stringResource(R.string.scanning_blur)
+                            DeckType.PORTRAITS, DeckType.GROUPS -> stringResource(R.string.scanning_faces)
+                            else -> stringResource(R.string.scanning_duplicates)
                         },
                         onCancel = {
                             vm.cancelScan()

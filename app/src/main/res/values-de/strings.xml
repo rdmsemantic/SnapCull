@@ -136,7 +136,7 @@
     <string name="settings_reset_stats">Ersparnis-Statistiken zurücksetzen</string>
     <string name="settings_reset_stats_sub">%1$s freigegeben · %2$s</string>
     <string name="settings_reset_all">Alles zurücksetzen</string>
-    <string name="settings_reset_all_sub">Löscht Entscheidungen und alle Analysen (Duplikate und Unschärfe)</string>
+    <string name="settings_reset_all_sub">Löscht Entscheidungen und alle Analysen (Duplikate, Unschärfe und Gesichter)</string>
     <string name="settings_appearance">Darstellung</string>
     <string name="settings_theme">Design</string>
     <string name="theme_system">System</string>
@@ -291,4 +291,12 @@
     <string name="video_forward_10">10 s vor</string>
     <string name="settings_loop_videos">Videos in Schleife abspielen</string>
     <string name="settings_loop_videos_sub">Nach dem Ende startet das Video erneut.</string>
+
+    <string name="cat_portraits">Porträts</string>
+    <string name="cat_groups">Gruppenfotos</string>
+    <string name="scanning_faces">Gesichter in Fotos werden erkannt…</string>
+    <string name="settings_reset_faces">Gesichtsanalyse zurücksetzen</string>
+    <string name="settings_reset_faces_sub">%1$s · wird beim Öffnen von Porträts oder Gruppenfotos neu gescannt</string>
+    <string name="dialog_reset_faces_title">Gesichtsanalyse zurücksetzen?</string>
+    <string name="dialog_reset_faces_msg">Die Gesichtserkennungs-Ergebnisse werden gelöscht. Beim nächsten Öffnen von Porträts oder Gruppenfotos wird erneut analysiert.</string>
 </resources>

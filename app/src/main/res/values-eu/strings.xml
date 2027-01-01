@@ -136,7 +136,7 @@
     <string name="settings_reset_stats">Berrezarri aurrezki-estatistikak</string>
     <string name="settings_reset_stats_sub">%1$s askatuta · %2$s</string>
     <string name="settings_reset_all">Berrezarri dena</string>
-    <string name="settings_reset_all_sub">Erabakiak eta analisi guztiak ezabatzen ditu (bikoiztuak eta lausoak)</string>
+    <string name="settings_reset_all_sub">Erabakiak eta analisi guztiak ezabatzen ditu (bikoiztuak, lausoak eta aurpegiak)</string>
     <string name="settings_appearance">Itxura</string>
     <string name="settings_theme">Gaia</string>
     <string name="theme_system">Sistema</string>
@@ -291,4 +291,12 @@
     <string name="video_forward_10">Aurrera 10 s</string>
     <string name="settings_loop_videos">Erreproduzitu bideoak begiztan</string>
     <string name="settings_loop_videos_sub">Amaitzean, bideoa hasieratik hasten da.</string>
+
+    <string name="cat_portraits">Erretratuak</string>
+    <string name="cat_groups">Taldeko argazkiak</string>
+    <string name="scanning_faces">Aurpegiak aztertzen argazkietan…</string>
+    <string name="settings_reset_faces">Berrezarri aurpegien analisia</string>
+    <string name="settings_reset_faces_sub">%1$s · berriro aztertuko da Erretratuak edo Taldeko argazkiak irekitzean</string>
+    <string name="dialog_reset_faces_title">Berrezarri aurpegien analisia?</string>
+    <string name="dialog_reset_faces_msg">Aurpegi-detekzioaren emaitzak ezabatuko dira. Hurrengo aldian Erretratuak edo Taldeko argazkiak irekitzean, berriro aztertuko da.</string>
 </resources>
