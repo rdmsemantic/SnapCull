@@ -10,6 +10,7 @@ import com.snapcull.app.data.db.MediaBlurEntity
 import com.snapcull.app.data.db.MediaDao
 import com.snapcull.app.data.db.MediaFaceEntity
 import com.snapcull.app.data.db.MediaHashEntity
+import com.snapcull.app.data.db.MediaTypeEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.DuplicateGroup
@@ -19,6 +20,7 @@ import com.snapcull.app.data.model.ROOT_FOLDER_KEY
 import com.snapcull.app.data.model.YearMonths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -146,8 +148,8 @@ class DeckAggregator(
             )
         }
 
-        // "Por tipo": agrupa las categorías (ver [typeDecks])
-        val typeDecks = typeDecks()
+        // "Por tipo": agrupa las categorías (ver [typeDecks]) usando la lista ya cargada
+        val typeDecks = typeDecksInternal(all, decided)
         if (typeDecks.isNotEmpty()) {
             decks.add(
                 Deck(
@@ -232,8 +234,15 @@ class DeckAggregator(
                 all.filter { it.dateTaken > 0 && sameMonth(it.dateTaken, y, m) }
             }
             DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
-            DeckType.MEMES, DeckType.DOWNLOADS ->
-                typeClassifier.categoriesFor(all)[deck.type] ?: emptyList()
+            DeckType.MEMES, DeckType.DOWNLOADS -> {
+                val bit = typeClassifier.flagFor(deck.type) ?: 0
+                val cache = dao.allTypes().associateBy { it.mediaId }
+                all.filter { item ->
+                    val c = cache[item.id]
+                    c != null && c.sizeBytes == item.sizeBytes && c.dateTaken == item.dateTaken &&
+                        (c.flags and bit) != 0
+                }
+            }
             DeckType.BLURRY -> {
                 val analysisAll = analysisItems(all)
                 val blurMap = dao.allBlur().associateBy { it.mediaId }
@@ -280,8 +289,15 @@ class DeckAggregator(
     /** Categorías de "Por tipo" (solo las que tienen contenido), en orden fijo. */
     suspend fun typeDecks(): List<Deck> = withContext(Dispatchers.IO) {
         val all = visibleItems()
-        val decided = decidedIds()
-        val map = typeClassifier.categoriesFor(all)
+        typeDecksInternal(all, decidedIds())
+    }
+
+    private suspend fun typeDecksInternal(
+        all: List<MediaItem>,
+        decided: Set<Long>,
+    ): List<Deck> {
+        val typeCache = runCatching { dao.allTypes() }.getOrDefault(emptyList())
+            .associateBy { it.mediaId }
         val order = listOf(
             DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
             DeckType.MEMES, DeckType.DOWNLOADS,
@@ -289,7 +305,12 @@ class DeckAggregator(
         )
         val r = res()
         val decks = order.mapNotNull { type ->
-            val items = map[type] ?: return@mapNotNull null
+            val bit = typeClassifier.flagFor(type)
+            val items = if (bit != null) {
+                all.filter { (typeClassifier.effectiveFlags(it, typeCache) and bit) != 0 }
+            } else {
+                null // Portraits/Groups se añaden abajo
+            } ?: return@mapNotNull null
             if (items.isEmpty()) return@mapNotNull null
             Deck(
                 CATEGORY_IDS.getValue(type), categoryTitle(type),
@@ -344,7 +365,58 @@ class DeckAggregator(
                 )
             )
         }
-        decks
+        return decks
+    }
+
+    // --------------------------------------------------------------- tipos
+
+    suspend fun hasAnalyzedTypes(): Boolean = withContext(Dispatchers.IO) {
+        val all = visibleItems()
+        val map = runCatching { dao.allTypes() }.getOrDefault(emptyList()).associateBy { it.mediaId }
+        all.all { item ->
+            val c = map[item.id]
+            c != null && c.sizeBytes == item.sizeBytes && c.dateTaken == item.dateTaken
+        }
+    }
+
+    suspend fun scanTypes(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) =
+        withContext(Dispatchers.IO) {
+            val all = visibleItems()
+            val cached = runCatching { dao.allTypes() }.getOrDefault(emptyList()).associateBy { it.mediaId }
+            val toCompute = all.filter { item ->
+                val c = cached[item.id]
+                c == null || c.sizeBytes != item.sizeBytes || c.dateTaken != item.dateTaken
+            }
+            val total = all.size
+            var done = total - toCompute.size
+            onProgress(done, total)
+            if (toCompute.isEmpty()) return@withContext
+            val batch = ArrayList<MediaTypeEntity>(256)
+            for (item in toCompute) {
+                val flags = typeClassifier.computeFlags(item)
+                batch.add(MediaTypeEntity(item.id, item.sizeBytes, item.dateTaken, flags))
+                if (batch.size >= 256) {
+                    dao.upsertTypes(batch.toList())
+                    batch.clear()
+                }
+                done++
+                onProgress(done, total)
+                yield()
+            }
+            if (batch.isNotEmpty()) dao.upsertTypes(batch.toList())
+        }
+
+    /** Huella barata para validar la caché del catálogo de mazos. */
+    suspend fun catalogFingerprint(): String = withContext(Dispatchers.IO) {
+        val media = runCatching { repo.mediaFingerprint() }.getOrNull() ?: return@withContext ""
+        val states = runCatching { "${dao.countStates()}:${dao.maxStateUpdatedAt()}" }.getOrDefault("0:0")
+        val h = runCatching { dao.countHashes() }.getOrDefault(0)
+        val b = runCatching { dao.countBlur() }.getOrDefault(0)
+        val f = runCatching { dao.countFaces() }.getOrDefault(0)
+        val t = runCatching { dao.countTypes() }.getOrDefault(0)
+        val ex = settings.excludedFolders.value.sorted().joinToString(",")
+        val flags = "${settings.excludeFoldersFromDecks.value}:${settings.duplicateMode.value.name}:${settings.appLanguage.value.tag}"
+        "$media|$states|$h|$b|$f|$t|$ex|$flags"
     }
 
     // --------------------------------------------------------------- borrosas
@@ -530,11 +602,13 @@ class DeckAggregator(
         val orphanBlur = dao.allBlur().map { it.mediaId }.filter { it !in valid }
         val orphanGeo = dao.allGeo().map { it.mediaId }.filter { it !in valid }
         val orphanFaces = dao.allFaces().map { it.mediaId }.filter { it !in valid }
+        val orphanTypes = dao.allTypes().map { it.mediaId }.filter { it !in valid }
         orphanStates.chunked(500).forEach { dao.deleteStates(it) }
         orphanHashes.chunked(500).forEach { dao.deleteHashes(it) }
         orphanBlur.chunked(500).forEach { dao.deleteBlur(it) }
         orphanGeo.chunked(500).forEach { dao.deleteGeo(it) }
         orphanFaces.chunked(500).forEach { dao.deleteFaces(it) }
+        orphanTypes.chunked(500).forEach { dao.deleteTypes(it) }
     }
 
     /**

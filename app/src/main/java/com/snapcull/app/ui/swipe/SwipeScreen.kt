@@ -194,6 +194,8 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         DeckType.DUPLICATES -> ScanType.DUPLICATES
         DeckType.BLURRY -> ScanType.BLURRY
         DeckType.PORTRAITS, DeckType.GROUPS -> ScanType.FACES
+        DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
+        DeckType.MEMES, DeckType.DOWNLOADS -> ScanType.TYPES
         else -> null
     }
 
@@ -468,6 +470,25 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                 DeckType.PORTRAITS, DeckType.GROUPS -> {
                     if (!aggregator.hasAnalyzedFaces()) {
                         scanManager.enqueue(ScanType.FACES)
+                        _scanning.value = true
+                        _scanProgress.value = 0 to 0
+                        emptyList()
+                    } else {
+                        val all = d.let { aggregator.itemsFor(it) }
+                        all.filter { m ->
+                            when (statuses[m.id]) {
+                                MediaStatus.KEEP.name,
+                                MediaStatus.TRASH_QUEUED.name,
+                                MediaStatus.DELETED.name -> false
+                                else -> true
+                            }
+                        }.map { SwipeItem.Single(it) }
+                    }
+                }
+                DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
+                DeckType.MEMES, DeckType.DOWNLOADS -> {
+                    if (!aggregator.hasAnalyzedTypes()) {
+                        scanManager.enqueue(ScanType.TYPES)
                         _scanning.value = true
                         _scanProgress.value = 0 to 0
                         emptyList()
@@ -845,6 +866,8 @@ fun SwipeScreen(
                         message = when (deck?.type) {
                             DeckType.BLURRY -> stringResource(R.string.scanning_blur)
                             DeckType.PORTRAITS, DeckType.GROUPS -> stringResource(R.string.scanning_faces)
+                            DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
+                            DeckType.MEMES, DeckType.DOWNLOADS -> stringResource(R.string.scanning_types)
                             else -> stringResource(R.string.scanning_duplicates)
                         },
                         onCancel = {

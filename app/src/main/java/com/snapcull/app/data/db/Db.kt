@@ -77,6 +77,27 @@ data class MediaFaceEntity(
     val faceCount: Int,
 )
 
+/**
+ * Clasificación cacheada por tipo (GIF, stickers, capturas, descargas, memes).
+ * flags es una máscara de bits (ver TypeFlags en TypeClassifier).
+ */
+@Entity(tableName = "media_type")
+data class MediaTypeEntity(
+    @PrimaryKey val mediaId: Long,
+    val sizeBytes: Long,
+    val dateTaken: Long,
+    val flags: Int,
+)
+
+/** Caché del catálogo de mazos (fila única id = 1) para carga inicial instantánea. */
+@Entity(tableName = "catalog_cache")
+data class CatalogCacheEntity(
+    @PrimaryKey val id: Int = 1,
+    val fingerprint: String,
+    val payload: String,
+    val updatedAt: Long,
+)
+
 /** Estadísticas acumuladas de limpieza (fila única, id = 1). */
 @Entity(tableName = "media_stats")
 data class StatsEntity(
@@ -206,6 +227,33 @@ interface MediaDao {
 
     @Query("SELECT COUNT(*) FROM media_face")
     suspend fun countFaces(): Int
+
+    @Query("SELECT * FROM media_type")
+    suspend fun allTypes(): List<MediaTypeEntity>
+
+    @Upsert
+    suspend fun upsertTypes(items: List<MediaTypeEntity>)
+
+    @Query("DELETE FROM media_type")
+    suspend fun clearTypes()
+
+    @Query("DELETE FROM media_type WHERE mediaId IN (:ids)")
+    suspend fun deleteTypes(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM media_type")
+    suspend fun countTypes(): Int
+
+    @Query("SELECT * FROM catalog_cache WHERE id = 1")
+    suspend fun catalogCache(): CatalogCacheEntity?
+
+    @Upsert
+    suspend fun upsertCatalogCache(entry: CatalogCacheEntity)
+
+    @Query("DELETE FROM catalog_cache")
+    suspend fun clearCatalogCache()
+
+    @Query("SELECT COALESCE(MAX(updatedAt), 0) FROM media_state")
+    suspend fun maxStateUpdatedAt(): Long
 }
 
 fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
@@ -219,9 +267,9 @@ fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
     entities = [
         MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class,
         StatsEntity::class, DailyStatsEntity::class, MediaGeoEntity::class,
-        MediaFaceEntity::class,
+        MediaFaceEntity::class, MediaTypeEntity::class, CatalogCacheEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class SnapCullDatabase : RoomDatabase() {
@@ -312,13 +360,37 @@ abstract class SnapCullDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_type` (" +
+                        "`mediaId` INTEGER NOT NULL, " +
+                        "`sizeBytes` INTEGER NOT NULL, " +
+                        "`dateTaken` INTEGER NOT NULL, " +
+                        "`flags` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`mediaId`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `catalog_cache` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`fingerprint` TEXT NOT NULL, " +
+                        "`payload` TEXT NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun get(context: Context): SnapCullDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SnapCullDatabase::class.java,
                     "snapcull.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
+                ).addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                ).build().also { INSTANCE = it }
             }
     }
 }

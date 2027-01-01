@@ -87,6 +87,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val blurCount: StateFlow<Int> = _blurCount
     private val _faceCount = MutableStateFlow(0)
     val faceCount: StateFlow<Int> = _faceCount
+    private val _typeCount = MutableStateFlow(0)
+    val typeCount: StateFlow<Int> = _typeCount
     private val _stats = MutableStateFlow<StatsEntity?>(null)
     val stats: StateFlow<StatsEntity?> = _stats
 
@@ -137,6 +139,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _hashCount.value = dao.countHashes()
             _blurCount.value = dao.countBlur()
             _faceCount.value = runCatching { dao.countFaces() }.getOrDefault(0)
+            _typeCount.value = runCatching { dao.countTypes() }.getOrDefault(0)
             _stats.value = runCatching { dao.stats() }.getOrNull()
         }
     }
@@ -169,6 +172,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun resetTypes() {
+        viewModelScope.launch {
+            dao.clearTypes()
+            dao.clearCatalogCache()
+            refreshCounts()
+        }
+    }
+
     fun resetStats() {
         viewModelScope.launch {
             dao.clearStats()
@@ -184,6 +195,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             dao.clearBlur()
             dao.clearGeo()
             dao.clearFaces()
+            dao.clearTypes()
+            dao.clearCatalogCache()
             refreshCounts()
         }
     }
@@ -210,6 +223,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val hashCount by vm.hashCount.collectAsState()
     val blurCount by vm.blurCount.collectAsState()
     val faceCount by vm.faceCount.collectAsState()
+    val typeCount by vm.typeCount.collectAsState()
     val stats by vm.stats.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val appPalette by vm.appPalette.collectAsState()
@@ -284,6 +298,12 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                         title = stringResource(R.string.settings_reset_faces),
                         subtitle = stringResource(R.string.settings_reset_faces_sub, pluralStringResource(R.plurals.analyzed_photos_count, faceCount, faceCount)),
                         onClick = { confirm = ResetConfirmation.FACES },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
+                        title = stringResource(R.string.settings_reset_types),
+                        subtitle = stringResource(R.string.settings_reset_types_sub, pluralStringResource(R.plurals.analyzed_photos_count, typeCount, typeCount)),
+                        onClick = { confirm = ResetConfirmation.TYPES },
                     )
                     HorizontalDivider()
                     SettingRow(
@@ -663,6 +683,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                             ResetConfirmation.DUPLICATES -> vm.resetDuplicates()
                             ResetConfirmation.BLUR -> vm.resetBlur()
                             ResetConfirmation.FACES -> vm.resetFaces()
+                            ResetConfirmation.TYPES -> vm.resetTypes()
                             ResetConfirmation.STATS -> vm.resetStats()
                             ResetConfirmation.ALL -> vm.resetAll()
                         }
@@ -682,6 +703,7 @@ private enum class ResetConfirmation(@StringRes val titleRes: Int, @StringRes va
     DUPLICATES(R.string.dialog_reset_duplicates_title, R.string.dialog_reset_duplicates_msg),
     BLUR(R.string.dialog_reset_blur_title, R.string.dialog_reset_blur_msg),
     FACES(R.string.dialog_reset_faces_title, R.string.dialog_reset_faces_msg),
+    TYPES(R.string.dialog_reset_types_title, R.string.dialog_reset_types_msg),
     STATS(R.string.dialog_reset_stats_title, R.string.dialog_reset_stats_msg),
     ALL(R.string.dialog_reset_all_title, R.string.dialog_reset_all_msg),
 }

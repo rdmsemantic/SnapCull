@@ -316,4 +316,11 @@
     <string name="notif_complete_text">Toca para ver los resultados de %1$s</string>
     <string name="scan_background_hint">Puedes salir de la app: el análisis seguirá en segundo plano.</string>
     <string name="scanning_progress">Analizando… %1$d %%</string>
+
+    <string name="scan_types_title">Clasificación por tipo</string>
+    <string name="scanning_types">Analizando tipos de archivo…</string>
+    <string name="settings_reset_types">Restablecer clasificación por tipo</string>
+    <string name="settings_reset_types_sub">%1$s · se re-analizará al abrir los mazos</string>
+    <string name="dialog_reset_types_title">¿Restablecer clasificación por tipo?</string>
+    <string name="dialog_reset_types_msg">Se borrará la clasificación guardada (GIF, stickers, capturas, descargas, memes). Se volverá a analizar automáticamente al abrir los mazos.</string>
 </resources>

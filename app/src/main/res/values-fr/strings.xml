@@ -308,4 +308,11 @@
     <string name="notif_complete_text">Touchez pour voir les résultats de %1$s</string>
     <string name="scan_background_hint">Vous pouvez quitter l\'app : l\'analyse continue en arrière-plan.</string>
     <string name="scanning_progress">Analyse… %1$d %%</string>
+
+    <string name="scan_types_title">Classement par type</string>
+    <string name="scanning_types">Analyse des types de fichiers…</string>
+    <string name="settings_reset_types">Réinitialiser le classement par type</string>
+    <string name="settings_reset_types_sub">%1$s · sera réanalysé à l\'ouverture des tas</string>
+    <string name="dialog_reset_types_title">Réinitialiser le classement par type ?</string>
+    <string name="dialog_reset_types_msg">Le classement enregistré sera effacé (GIF, stickers, captures, téléchargements, mèmes). Il sera réanalysé automatiquement à l\'ouverture des tas.</string>
 </resources>

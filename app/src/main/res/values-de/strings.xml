@@ -308,4 +308,11 @@
     <string name="notif_complete_text">Tippen, um die Ergebnisse von %1$s zu sehen</string>
     <string name="scan_background_hint">Du kannst die App verlassen: Die Analyse läuft im Hintergrund weiter.</string>
     <string name="scanning_progress">Analyse… %1$d %%</string>
+
+    <string name="scan_types_title">Typklassifizierung</string>
+    <string name="scanning_types">Dateitypen werden analysiert…</string>
+    <string name="settings_reset_types">Typklassifizierung zurücksetzen</string>
+    <string name="settings_reset_types_sub">%1$s · wird beim Öffnen der Stapel neu analysiert</string>
+    <string name="dialog_reset_types_title">Typklassifizierung zurücksetzen?</string>
+    <string name="dialog_reset_types_msg">Die gespeicherte Klassifizierung wird gelöscht (GIF, Sticker, Screenshots, Downloads, Memes). Beim Öffnen der Stapel wird sie automatisch neu analysiert.</string>
 </resources>

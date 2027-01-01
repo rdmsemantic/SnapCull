@@ -308,4 +308,11 @@
     <string name="notif_complete_text">Tap to see the results of %1$s</string>
     <string name="scan_background_hint">You can leave the app: analysis will continue in the background.</string>
     <string name="scanning_progress">Analyzing… %1$d %%</string>
+
+    <string name="scan_types_title">Type classification</string>
+    <string name="scanning_types">Analyzing file types…</string>
+    <string name="settings_reset_types">Reset type classification</string>
+    <string name="settings_reset_types_sub">%1$s · it will be re-analyzed when opening the decks</string>
+    <string name="dialog_reset_types_title">Reset type classification?</string>
+    <string name="dialog_reset_types_msg">Saved classification will be erased (GIF, stickers, screenshots, downloads, memes). It will be analyzed again automatically when opening the decks.</string>
 </resources>

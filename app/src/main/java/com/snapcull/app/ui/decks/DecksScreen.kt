@@ -73,15 +73,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.R
 import com.snapcull.app.SnapCullApplication
+import android.os.SystemClock
+import com.snapcull.app.data.db.CatalogCacheEntity
 import com.snapcull.app.data.db.StatsEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.MediaStatus
+import com.snapcull.app.domain.ScanType
 import com.snapcull.app.ui.onboarding.MediaPermissions
 import com.snapcull.app.util.formatBytes
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 class DecksViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = getApplication<SnapCullApplication>()
@@ -100,15 +106,124 @@ class DecksViewModel(app: Application) : AndroidViewModel(app) {
     private val _stats = MutableStateFlow<StatsEntity?>(null)
     val stats: StateFlow<StatsEntity?> = _stats
 
-    fun refresh() {
+    private var refreshJob: Job? = null
+    private var lastRefreshStart = 0L
+
+    init {
+        // Al terminar un escaneo en segundo plano (tipos, caras, etc.) refrescar los mazos.
         viewModelScope.launch {
-            _loading.value = true
-            runCatching { aggregator.pruneOrphans() }
-            _decks.value = aggregator.getDecks()
-            _trashCount.value = dao.byStatus(MediaStatus.TRASH_QUEUED.name).size
-            _stats.value = runCatching { dao.stats() }.getOrNull()
-            _loading.value = false
+            var wasRunning = false
+            graph.scanManager.running.collect { running ->
+                if (wasRunning && running.isEmpty()) refresh(force = true)
+                wasRunning = running.isNotEmpty()
+            }
         }
+    }
+
+    fun refresh(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force) {
+            if (refreshJob?.isActive == true) return
+            if (now - lastRefreshStart < 800L) return
+        }
+        lastRefreshStart = now
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            if (_decks.value.isEmpty()) _loading.value = true
+            val cached = runCatching { dao.catalogCache() }.getOrNull()
+            val fingerprint = runCatching { aggregator.catalogFingerprint() }.getOrNull().orEmpty()
+
+            // 1) Caché válida: pintar al instante sin consultar toda la galería.
+            if (fingerprint.isNotEmpty() && cached != null && cached.fingerprint == fingerprint) {
+                val decoded = decodeDecks(cached.payload)
+                if (decoded != null) {
+                    _decks.value = decoded
+                    _loading.value = false
+                    updateAuxCounts()
+                    return@launch
+                }
+            }
+
+            // 2) Si hay caché antigua, mostrarla mientras se recalcula.
+            if (cached != null && _decks.value.isEmpty()) {
+                decodeDecks(cached.payload)?.let {
+                    _decks.value = it
+                    _loading.value = false
+                }
+            }
+
+            // 3) Cálculo fresco (una sola consulta a MediaStore).
+            val decks = runCatching { aggregator.getDecks() }.getOrDefault(_decks.value)
+            _decks.value = decks
+            _loading.value = false
+            if (fingerprint.isNotEmpty()) {
+                runCatching {
+                    dao.upsertCatalogCache(
+                        CatalogCacheEntity(1, fingerprint, encodeDecks(decks), System.currentTimeMillis())
+                    )
+                }
+            }
+            updateAuxCounts()
+            // Encolar clasificación por tipo si aún no se ha hecho (solo en cálculo fresco).
+            runCatching {
+                if (!aggregator.hasAnalyzedTypes()) graph.scanManager.enqueue(ScanType.TYPES)
+            }
+        }
+    }
+
+    private fun updateAuxCounts() {
+        viewModelScope.launch {
+            _trashCount.value = runCatching { dao.byStatus(MediaStatus.TRASH_QUEUED.name).size }.getOrDefault(0)
+            _stats.value = runCatching { dao.stats() }.getOrNull()
+        }
+        // Limpieza de huérfanos en segundo plano, una vez por proceso.
+        if (!prunedThisSession) {
+            prunedThisSession = true
+            graph.applicationScope.launch { runCatching { aggregator.pruneOrphans() } }
+        }
+    }
+
+    private fun encodeDecks(decks: List<Deck>): String {
+        val arr = JSONArray()
+        for (d in decks) {
+            arr.put(
+                JSONObject().apply {
+                    put("id", d.id)
+                    put("title", d.title)
+                    put("subtitle", d.subtitle)
+                    put("type", d.type.name)
+                    put("count", d.count)
+                    put("totalBytes", d.totalBytes)
+                    put("reviewed", d.reviewed)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeDecks(payload: String): List<Deck>? = runCatching {
+        val arr = JSONArray(payload)
+        val out = ArrayList<Deck>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            out.add(
+                Deck(
+                    id = o.getString("id"),
+                    title = o.getString("title"),
+                    subtitle = o.getString("subtitle"),
+                    type = DeckType.valueOf(o.getString("type")),
+                    count = o.getInt("count"),
+                    totalBytes = o.getLong("totalBytes"),
+                    reviewed = o.optInt("reviewed", 0),
+                )
+            )
+        }
+        out
+    }.getOrNull()
+
+    companion object {
+        @Volatile
+        private var prunedThisSession = false
     }
 }
 

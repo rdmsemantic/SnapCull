@@ -93,6 +93,50 @@ class MediaStoreRepository(context: Context) {
             }
         }
 
+    /**
+     * Huella barata de la galería: recuento, max(date_modified) y max(_id) de
+     * imágenes y vídeos. Se usa para invalidar la caché de mazos.
+     */
+    suspend fun mediaFingerprint(): String = withContext(Dispatchers.IO) {
+        fun agg(collection: Uri): String {
+            // Intento con agregados SQL; si el proveedor no lo permite, recorrido ligero.
+            try {
+                resolver.query(
+                    collection,
+                    arrayOf("COUNT(*)", "MAX(${MediaStore.MediaColumns.DATE_MODIFIED})", "MAX(${MediaStore.MediaColumns._ID})"),
+                    null, null, null,
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        return "${c.getLong(0)}:${c.getLong(1)}:${c.getLong(2)}"
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+            var count = 0L
+            var maxMod = 0L
+            var maxId = 0L
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_MODIFIED),
+                null, null, null,
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val modCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                while (c.moveToNext()) {
+                    count++
+                    val id = if (!c.isNull(idCol)) c.getLong(idCol) else 0L
+                    val mod = if (!c.isNull(modCol)) c.getLong(modCol) else 0L
+                    if (id > maxId) maxId = id
+                    if (mod > maxMod) maxMod = mod
+                }
+            }
+            return "$count:$maxMod:$maxId"
+        }
+        val images = agg(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        val videos = agg(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        "$images|$videos"
+    }
+
     private fun query(
         collection: Uri,
         projection: Array<String>,

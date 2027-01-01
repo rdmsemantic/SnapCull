@@ -51,7 +51,12 @@ fun SnapCullApp(
         val target = pending
         if (currentRoute == Routes.DECKS && target != null) {
             onPendingDeckConsumed()
-            navController.navigate(Routes.swipe(target))
+            when (target) {
+                com.snapcull.app.domain.DECK_TYPE -> navController.navigate(Routes.TYPES)
+                com.snapcull.app.domain.DECK_DATE -> navController.navigate(Routes.DATES)
+                com.snapcull.app.domain.DECK_FOLDERS -> navController.navigate(Routes.FOLDERS)
+                else -> navController.navigate(Routes.swipe(target))
+            }
         }
     }
 

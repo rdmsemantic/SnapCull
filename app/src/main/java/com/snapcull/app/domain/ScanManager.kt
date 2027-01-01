@@ -45,6 +45,7 @@ enum class ScanType(
     DUPLICATES("scan_duplicates", 2001, R.string.deck_duplicates, "duplicates"),
     BLURRY("scan_blurry", 2002, R.string.cat_blurry, "type_blurry"),
     FACES("scan_faces", 2003, R.string.scan_faces_title, "type_portraits"),
+    TYPES("scan_types", 2004, R.string.scan_types_title, "type"),
 }
 
 /**
@@ -235,6 +236,7 @@ class ScanWorker(
                     ScanType.DUPLICATES -> aggregator.scanDuplicates(onProgress = onProgress)
                     ScanType.BLURRY -> aggregator.scanBlurry(onProgress = onProgress)
                     ScanType.FACES -> aggregator.scanFaces(onProgress = onProgress)
+                    ScanType.TYPES -> aggregator.scanTypes(onProgress = onProgress)
                 }
             }
             manager.markFinished(type)

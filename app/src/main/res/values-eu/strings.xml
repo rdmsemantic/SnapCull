@@ -308,4 +308,11 @@
     <string name="notif_complete_text">Sakatu %1$s emaitzak ikusteko</string>
     <string name="scan_background_hint">Aplikaziotik irten zaitezke: analisiak bigarren planoan jarraituko du.</string>
     <string name="scanning_progress">Aztertzen… %1$d %%</string>
+
+    <string name="scan_types_title">Motaren araberako sailkapena</string>
+    <string name="scanning_types">Fitxategi-motak aztertzen…</string>
+    <string name="settings_reset_types">Berrezarri motaren araberako sailkapena</string>
+    <string name="settings_reset_types_sub">%1$s · sortak irekitzean berriro aztertuko da</string>
+    <string name="dialog_reset_types_title">Berrezarri motaren araberako sailkapena?</string>
+    <string name="dialog_reset_types_msg">Gordetako sailkapena ezabatuko da (GIF, stickerrak, pantaila-argazkiak, deskargak, memeak). Sortak irekitzean automatikoki berriro aztertuko da.</string>
 </resources>

@@ -1,41 +1,93 @@
 package com.snapcull.app.domain
 
 import com.snapcull.app.data.MediaStoreRepository
+import com.snapcull.app.data.db.MediaTypeEntity
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Máscara de bits de las categorías de "Por tipo" (cacheada en media_type.flags). */
+object TypeFlags {
+    const val SCREENSHOTS = 1
+    const val STICKERS = 2
+    const val DOWNLOADS = 4
+    const val GIF = 8
+    const val MEMES = 16
+}
+
 /**
- * Clasifica los medios en categorías "por tipo" usando metadatos y cabeceras:
- *  - GIF / WebP animado / APNG  -> Animaciones
- *  - carpeta de stickers / WebP pequeño -> Stickers
- *  - carpeta Screenshot / Capturas -> Capturas
- *  - Download / Telegram -> Descargas
- *  - "Probables memes": por nombre/carpeta o por heurística (imagen pequeña en
- *    carpeta de mensajería/descargas, no cámara).
+ * Clasifica los medios en categorías "por tipo". Las reglas de metadatos
+ * (ruta, MIME, tamaño) no hacen E/S; solo la detección de animación en
+ * WebP/PNG pequeños requiere leer la cabecera del archivo, y se hace una única
+ * vez durante el escaneo en segundo plano (media_type).
  */
 class TypeClassifier(private val repo: MediaStoreRepository) {
 
-    suspend fun categoriesFor(items: List<MediaItem>): Map<DeckType, List<MediaItem>> =
-        withContext(Dispatchers.IO) {
-            val result = LinkedHashMap<DeckType, MutableList<MediaItem>>()
-            fun add(type: DeckType, item: MediaItem) {
-                result.getOrPut(type) { mutableListOf() }.add(item)
-            }
-
-            for (item in items) {
-                val path = item.relativePath.lowercase()
-                val name = item.fileName.lowercase()
-
-                if (isScreenshot(path)) add(DeckType.SCREENSHOTS, item)
-                if (isSticker(item, path)) add(DeckType.STICKERS, item)
-                if (isDownload(path)) add(DeckType.DOWNLOADS, item)
-                if (isAnimated(item, path)) add(DeckType.GIF, item)
-                if (isMeme(item, path, name)) add(DeckType.MEMES, item)
-            }
-            result
+    /** Reglas rápidas sin E/S (no detecta animación en WebP/PNG). */
+    fun metadataFlags(item: MediaItem): Int {
+        val path = item.relativePath.lowercase()
+        val name = item.fileName.lowercase()
+        var flags = 0
+        if (isScreenshot(path)) flags = flags or TypeFlags.SCREENSHOTS
+        if (isSticker(item, path)) flags = flags or TypeFlags.STICKERS
+        if (isDownload(path)) flags = flags or TypeFlags.DOWNLOADS
+        val mime = item.mimeType.lowercase()
+        if (!item.isVideo && (mime == "image/gif" || mime == "image/apng")) {
+            flags = flags or TypeFlags.GIF
         }
+        if (isMeme(item, path, name)) flags = flags or TypeFlags.MEMES
+        return flags
+    }
+
+    /** ¿Necesita leer la cabecera para saber si es WebP/PNG animado? */
+    private fun needsAnimationSniff(item: MediaItem): Boolean {
+        if (item.isVideo) return false
+        val mime = item.mimeType.lowercase()
+        val path = item.relativePath.lowercase()
+        return when {
+            mime == "image/webp" -> true
+            mime == "image/png" && !isScreenshot(path) && item.sizeBytes <= 2_000_000L -> true
+            else -> false
+        }
+    }
+
+    /** Clasificación completa (metadatos + sonda de cabecera si hace falta). Para el worker. */
+    suspend fun computeFlags(item: MediaItem): Int = withContext(Dispatchers.IO) {
+        var flags = metadataFlags(item)
+        if (needsAnimationSniff(item)) {
+            val mime = item.mimeType.lowercase()
+            val header = repo.readHeader(item, 128)
+            if (header != null) {
+                val ascii = String(header, Charsets.ISO_8859_1)
+                val animated = when (mime) {
+                    "image/webp" -> ascii.contains("ANIM") || ascii.contains("ANMF")
+                    "image/png" -> ascii.contains("acTL")
+                    else -> false
+                }
+                if (animated) flags = flags or TypeFlags.GIF
+            }
+        }
+        flags
+    }
+
+    /** Flags efectivos para la vista de mazos: caché si es válida; si no, metadatos sin E/S. */
+    fun effectiveFlags(item: MediaItem, cache: Map<Long, MediaTypeEntity>?): Int {
+        val c = cache?.get(item.id)
+        if (c != null && c.sizeBytes == item.sizeBytes && c.dateTaken == item.dateTaken) {
+            return c.flags
+        }
+        return metadataFlags(item)
+    }
+
+    fun flagFor(type: DeckType): Int? = when (type) {
+        DeckType.SCREENSHOTS -> TypeFlags.SCREENSHOTS
+        DeckType.STICKERS -> TypeFlags.STICKERS
+        DeckType.DOWNLOADS -> TypeFlags.DOWNLOADS
+        DeckType.GIF -> TypeFlags.GIF
+        DeckType.MEMES -> TypeFlags.MEMES
+        else -> null
+    }
 
     private fun isScreenshot(path: String): Boolean =
         path.contains("screenshot") || path.contains("capturas")
@@ -49,31 +101,11 @@ class TypeClassifier(private val repo: MediaStoreRepository) {
     private fun isDownload(path: String): Boolean =
         path.contains("download") || path.contains("telegram")
 
-    private suspend fun isAnimated(item: MediaItem, path: String): Boolean {
-        if (item.isVideo) return false
-        val mime = item.mimeType.lowercase()
-        if (mime == "image/gif" || mime == "image/apng") return true
-        val sniff = when {
-            mime == "image/webp" -> true
-            mime == "image/png" && !isScreenshot(path) && item.sizeBytes <= 2_000_000L -> true
-            else -> false
-        }
-        if (!sniff) return false
-        val header = repo.readHeader(item, 128) ?: return false
-        val ascii = String(header, Charsets.ISO_8859_1)
-        return when (mime) {
-            "image/webp" -> ascii.contains("ANIM") || ascii.contains("ANMF")
-            "image/png" -> ascii.contains("acTL")
-            else -> false
-        }
-    }
-
     private fun isMeme(item: MediaItem, path: String, name: String): Boolean {
         if (item.isVideo) return false
         if (path.contains("meme") || path.contains("9gag") || path.contains("reddit") ||
             name.contains("meme") || name.contains("funny")
         ) return true
-        // Heurística: imagen pequeña en carpeta de mensajería/descargas, fuera de cámara
         if (isScreenshot(path) || isSticker(item, path)) return false
         if (path.contains("dcim/camera")) return false
         val inMessaging =
