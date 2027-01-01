@@ -432,9 +432,11 @@ class DeckAggregator(
         val orphanStates = dao.all().map { it.mediaId }.filter { it !in valid }
         val orphanHashes = dao.allHashes().map { it.mediaId }.filter { it !in valid }
         val orphanBlur = dao.allBlur().map { it.mediaId }.filter { it !in valid }
+        val orphanGeo = dao.allGeo().map { it.mediaId }.filter { it !in valid }
         orphanStates.chunked(500).forEach { dao.deleteStates(it) }
         orphanHashes.chunked(500).forEach { dao.deleteHashes(it) }
         orphanBlur.chunked(500).forEach { dao.deleteBlur(it) }
+        orphanGeo.chunked(500).forEach { dao.deleteGeo(it) }
     }
 
     /**

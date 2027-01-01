@@ -116,6 +116,8 @@ class SettingsRepository(context: Context) {
             filter.month?.let { o.put("month", it) }
             o.put("query", filter.query)
             filter.folder?.let { o.put("folder", it) }
+            filter.countryCode?.let { o.put("countryCode", it) }
+            filter.countryName?.let { o.put("countryName", it) }
             prefs.edit().putString(KEY_DEFAULT_FILTER, o.toString()).apply()
         }
     }
@@ -132,6 +134,8 @@ class SettingsRepository(context: Context) {
                 month = if (o.has("month")) o.getInt("month") else null,
                 query = o.optString("query", ""),
                 folder = if (o.has("folder")) o.getString("folder") else null,
+                countryCode = if (o.has("countryCode")) o.getString("countryCode") else null,
+                countryName = if (o.has("countryName")) o.getString("countryName") else null,
             )
         }.getOrNull()
     }

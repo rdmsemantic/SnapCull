@@ -1,7 +1,11 @@
 package com.snapcull.app.ui.swipe
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
@@ -98,6 +102,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -113,6 +118,7 @@ import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.SortOrder
 import com.snapcull.app.data.db.MediaStateEntity
+import com.snapcull.app.data.model.CountryOption
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.DuplicateGroup
@@ -170,6 +176,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = graph.database.mediaDao()
     private val aggregator = graph.deckAggregator
     private val settings = graph.settings
+    private val geoRepo = graph.geoRepository
 
     val duplicateMode: StateFlow<DuplicateMode> = settings.duplicateMode
 
@@ -207,6 +214,70 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     val availableFolders: StateFlow<List<String>> = _availableFolders
     val sortOrder: StateFlow<SortOrder> = settings.sortOrder
     val defaultFilter: StateFlow<MediaFilter?> = settings.defaultFilter
+
+    // ------------------------------------------------ Filtro por país (ubicación)
+    private var countryCodeById: Map<Long, String> = emptyMap()
+    private var countryNameById: Map<Long, String> = emptyMap()
+    private val _countries = MutableStateFlow<List<CountryOption>>(emptyList())
+    val countries: StateFlow<List<CountryOption>> = _countries
+    private val _geoScanning = MutableStateFlow(false)
+    val geoScanning: StateFlow<Boolean> = _geoScanning
+    private val _geoProgress = MutableStateFlow(0 to 0)
+    val geoProgress: StateFlow<Pair<Int, Int>> = _geoProgress
+    private val _geoMessage = MutableStateFlow<String?>(null)
+    val geoMessage: StateFlow<String?> = _geoMessage
+
+    private suspend fun loadGeoCache() {
+        val geo = runCatching { dao.allGeo() }.getOrDefault(emptyList())
+        countryCodeById = geo.mapNotNull { g -> g.countryCode?.let { g.mediaId to it } }.toMap()
+        countryNameById = geo.mapNotNull { g -> g.countryName?.let { g.mediaId to it } }.toMap()
+        val counts = LinkedHashMap<String, Pair<String, Int>>()
+        for (it in allPending) {
+            val id = it.displayItem.id
+            val code = countryCodeById[id] ?: continue
+            val name = countryNameById[id] ?: code
+            val prev = counts[code]
+            counts[code] = name to ((prev?.second ?: 0) + 1)
+        }
+        _countries.value = counts.map { (code, v) -> CountryOption(code, v.first, v.second) }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    fun countryNameFor(id: Long): String? = countryNameById[id]
+
+    fun setFilterCountry(code: String?, name: String?) =
+        updateFilter(_filter.value.copy(
+            countryCode = code,
+            countryName = if (code == null) null else (name ?: code),
+        ))
+
+    /** Analiza la ubicación de las fotos (incremental) y refresca el filtro por país. */
+    fun scanCountries() {
+        if (_geoScanning.value) return
+        if (!geoRepo.hasLocationPermission()) {
+            _geoMessage.value =
+                "Sin permiso para leer la ubicación de las fotos. Actívalo en Ajustes → Permisos de la app."
+            return
+        }
+        _geoMessage.value = null
+        _geoScanning.value = true
+        _geoProgress.value = 0 to 0
+        viewModelScope.launch {
+            try {
+                geoRepo.scan { done, total -> _geoProgress.value = done to total }
+                loadGeoCache()
+                rebuildFiltered()
+                if (_countries.value.isEmpty()) {
+                    _geoMessage.value =
+                        "Ninguna foto del mazo tiene ubicación. Solo las fotos con GPS guardado en sus datos (normalmente hechas con la cámara) se pueden filtrar por país."
+                }
+            } catch (_: Throwable) {
+                _geoMessage.value = "No se pudo analizar la ubicación de las fotos."
+            } finally {
+                _geoScanning.value = false
+            }
+        }
+    }
 
     /** Claves aleatorias estables por ítem (modo orden RANDOM) durante la sesión. */
     private val randomKeys = mutableMapOf<Long, Long>()
@@ -355,7 +426,9 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun rebuildFiltered() {
         val f = _filter.value
-        val pendingForFilter = allPending.filter { f.matches(it.displayItem) }
+        val pendingForFilter = allPending.filter {
+            f.matches(it.displayItem, countryCodeById[it.displayItem.id])
+        }
         val list = sortList(pendingForFilter.filter { it.displayItem.id !in decidedIds })
         _items.value = list
         _total.value = pendingForFilter.size
@@ -450,6 +523,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             allPending = list
+            loadGeoCache()
             rebuildFiltered()
             refreshDateOptions()
             _canUndo.value = false
@@ -620,10 +694,42 @@ fun SwipeScreen(
     val defaultFilter by vm.defaultFilter.collectAsState()
     val pauseVideoInBackground by (context.applicationContext as SnapCullApplication)
         .settings.pauseVideoInBackground.collectAsState()
+    val countries by vm.countries.collectAsState()
+    val geoScanning by vm.geoScanning.collectAsState()
+    val geoProgress by vm.geoProgress.collectAsState()
+    val geoMessage by vm.geoMessage.collectAsState()
 
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showCountryDialog by remember { mutableStateOf(false) }
+    var countryPermDenied by remember { mutableStateOf(false) }
+
+    val geoPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            countryPermDenied = false
+            showCountryDialog = true
+            vm.scanCountries()
+        } else {
+            countryPermDenied = true
+            showCountryDialog = true
+        }
+    }
+
+    fun openCountryDialog() {
+        countryPermDenied = false
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_MEDIA_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            showCountryDialog = true
+            vm.scanCountries()
+        } else {
+            geoPermissionLauncher.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        }
+    }
 
     // Atrás: cierra primero el preview / el detalle; si no, sale del mazo.
     androidx.activity.compose.BackHandler(enabled = previewItem != null || infoItem != null) {
@@ -717,6 +823,7 @@ fun SwipeScreen(
                     defaultFilter = defaultFilter,
                     onSaveDefault = { vm.saveDefaultFilter() },
                     onClearDefault = { vm.clearDefaultFilter() },
+                    onOpenCountry = { openCountryDialog() },
                 )
             }
             if (!showFilters && canFilter && (filter.isActive || sortOrder != SortOrder.NEWEST)) {
@@ -829,6 +936,7 @@ fun SwipeScreen(
                     InfoOverlay(
                         item = target.displayItem,
                         duplicateCount = (target as? SwipeItem.Duplicates)?.group?.duplicateCount,
+                        countryName = vm.countryNameFor(target.displayItem.id),
                         onClose = { infoItem = null },
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -876,8 +984,99 @@ fun SwipeScreen(
         previewItem?.let { target ->
             FullScreenPreview(
                 entry = target,
+                countryName = vm.countryNameFor(target.displayItem.id),
                 onClose = { previewItem = null },
                 onDecision = { item, status -> vm.decisionFor(item, status) },
+            )
+        }
+
+        if (showCountryDialog) {
+            AlertDialog(
+                onDismissRequest = { showCountryDialog = false },
+                title = { Text("País") },
+                text = {
+                    when {
+                        countryPermDenied -> Text(
+                            "Sin permiso para leer la ubicación de las fotos. " +
+                                "Sin él Android oculta las coordenadas GPS y no se puede saber el país."
+                        )
+                        geoScanning -> Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Analizando la ubicación de las fotos…")
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (geoProgress.second > 0) "${geoProgress.first} / ${geoProgress.second}" else "Preparando…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        geoMessage != null -> Text(geoMessage.orEmpty())
+                        countries.isEmpty() -> Text("Ninguna foto del mazo tiene ubicación.")
+                        else -> Column {
+                            Text(
+                                "Solo se muestran las fotos con ubicación. Combínalo con el año o el mes para encontrar un viaje.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Todos los países",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.setFilterCountry(null, null); showCountryDialog = false }
+                                    .padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                                items(countries, key = { it.code }) { c ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                vm.setFilterCountry(c.code, c.name)
+                                                showCountryDialog = false
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            c.name,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            "${c.count}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (countryPermDenied && !geoScanning) {
+                        TextButton(onClick = {
+                            geoPermissionLauncher.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+                        }) { Text("Dar permiso") }
+                    } else {
+                        TextButton(onClick = { showCountryDialog = false }) { Text("Cerrar") }
+                    }
+                },
+                dismissButton = {
+                    if (countryPermDenied) {
+                        TextButton(onClick = { showCountryDialog = false }) { Text("Cancelar") }
+                    } else if (filter.countryCode != null && !geoScanning) {
+                        TextButton(onClick = {
+                            vm.setFilterCountry(null, null)
+                            showCountryDialog = false
+                        }) { Text("Quitar país") }
+                    }
+                },
             )
         }
     }
@@ -1336,6 +1535,7 @@ private fun FilterRow(
     defaultFilter: MediaFilter?,
     onSaveDefault: () -> Unit,
     onClearDefault: () -> Unit,
+    onOpenCountry: () -> Unit,
     showDate: Boolean,
     availableYears: List<Int>,
     availableMonths: List<Int>,
@@ -1449,6 +1649,11 @@ private fun FilterRow(
                 label = {
                     Text("Carpeta: " + (filter.folder?.let { it.substringAfterLast('/').ifBlank { it } } ?: "Todas"))
                 },
+            )
+            FilterChip(
+                selected = filter.countryCode != null,
+                onClick = onOpenCountry,
+                label = { Text("País: " + (filter.countryName ?: "Todos")) },
             )
         }
 
@@ -1626,6 +1831,7 @@ private fun FinishedDeck(onOpenReview: () -> Unit) {
 internal fun InfoOverlay(
     item: MediaItem,
     duplicateCount: Int? = null,
+    countryName: String? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1649,6 +1855,7 @@ internal fun InfoOverlay(
                 Column {
                     InfoRow("Nombre", name)
                     InfoRow("Carpeta", folder)
+                    if (countryName != null) InfoRow("País", countryName)
                     InfoRow("Tamaño", formatBytes(item.sizeBytes))
                     InfoRow("Fecha", formatDate(item.dateTaken))
                     if (item.width > 0 && item.height > 0) {

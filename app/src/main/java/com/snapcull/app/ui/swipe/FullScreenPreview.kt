@@ -51,6 +51,7 @@ import com.snapcull.app.ui.util.shareMedia
 @Composable
 fun FullScreenPreview(
     entry: SwipeItem,
+    countryName: String? = null,
     onClose: () -> Unit,
     onDecision: (SwipeItem, MediaStatus) -> Unit,
 ) {
@@ -174,6 +175,7 @@ fun FullScreenPreview(
                 InfoOverlay(
                     item = display,
                     duplicateCount = dupCount,
+                    countryName = countryName,
                     onClose = { showInfo = false },
                     modifier = Modifier.align(Alignment.Center),
                 )

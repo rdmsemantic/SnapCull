@@ -49,6 +49,22 @@ data class MediaBlurEntity(
     val score: Float,
 )
 
+/**
+ * Ubicación resuelta de una foto (caché del análisis por país).
+ * Una fila sin país (lat/lon = 0, countryCode = null) indica que la foto ya se
+ * examinó y no tiene GPS o no se pudo resolver.
+ */
+@Entity(tableName = "media_geo")
+data class MediaGeoEntity(
+    @PrimaryKey val mediaId: Long,
+    val sizeBytes: Long,
+    val dateTaken: Long,
+    val lat: Double = 0.0,
+    val lon: Double = 0.0,
+    val countryCode: String? = null,
+    val countryName: String? = null,
+)
+
 /** Estadísticas acumuladas de limpieza (fila única, id = 1). */
 @Entity(tableName = "media_stats")
 data class StatsEntity(
@@ -148,6 +164,21 @@ interface MediaDao {
 
     @Query("DELETE FROM stats_daily")
     suspend fun clearDaily()
+
+    @Query("SELECT * FROM media_geo")
+    suspend fun allGeo(): List<MediaGeoEntity>
+
+    @Upsert
+    suspend fun upsertGeo(entries: List<MediaGeoEntity>)
+
+    @Query("DELETE FROM media_geo")
+    suspend fun clearGeo()
+
+    @Query("DELETE FROM media_geo WHERE mediaId IN (:ids)")
+    suspend fun deleteGeo(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM media_geo WHERE countryCode IS NOT NULL")
+    suspend fun countGeoLocated(): Int
 }
 
 fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
@@ -160,9 +191,9 @@ fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
 @Database(
     entities = [
         MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class,
-        StatsEntity::class, DailyStatsEntity::class,
+        StatsEntity::class, DailyStatsEntity::class, MediaGeoEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class SnapCullDatabase : RoomDatabase() {
@@ -224,13 +255,29 @@ abstract class SnapCullDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_geo` (" +
+                        "`mediaId` INTEGER NOT NULL, " +
+                        "`sizeBytes` INTEGER NOT NULL, " +
+                        "`dateTaken` INTEGER NOT NULL, " +
+                        "`lat` REAL NOT NULL, " +
+                        "`lon` REAL NOT NULL, " +
+                        "`countryCode` TEXT, " +
+                        "`countryName` TEXT, " +
+                        "PRIMARY KEY(`mediaId`))"
+                )
+            }
+        }
+
         fun get(context: Context): SnapCullDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SnapCullDatabase::class.java,
                     "snapcull.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
     }
 }
