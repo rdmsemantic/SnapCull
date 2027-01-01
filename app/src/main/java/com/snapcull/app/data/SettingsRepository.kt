@@ -16,6 +16,9 @@ enum class BlurSensitivity(val threshold: Float) {
 /** Modo de detección de duplicados de fotos. */
 enum class DuplicateMode { EXACT, SIMILAR }
 
+/** Orden de la lista de revisión. */
+enum class SortOrder { NEWEST, OLDEST, LARGEST, SMALLEST, RANDOM }
+
 /**
  * Ajustes de usuario persistidos en SharedPreferences.
  */
@@ -81,6 +84,28 @@ class SettingsRepository(context: Context) {
     fun isExcluded(relativePath: String): Boolean =
         relativePath.trimEnd('/') in _excludedFolders.value
 
+    private val _sortOrder = MutableStateFlow(
+        runCatching { SortOrder.valueOf(prefs.getString(KEY_SORT_ORDER, SortOrder.NEWEST.name)!!) }
+            .getOrDefault(SortOrder.NEWEST)
+    )
+    val sortOrder: StateFlow<SortOrder> = _sortOrder
+
+    fun setSortOrder(order: SortOrder) {
+        _sortOrder.value = order
+        prefs.edit().putString(KEY_SORT_ORDER, order.name).apply()
+    }
+
+    /** Pausar la reproducción de vídeo al pasar la app a segundo plano. */
+    private val _pauseVideoInBackground = MutableStateFlow(
+        prefs.getBoolean(KEY_PAUSE_VIDEO_BG, true)
+    )
+    val pauseVideoInBackground: StateFlow<Boolean> = _pauseVideoInBackground
+
+    fun setPauseVideoInBackground(value: Boolean) {
+        _pauseVideoInBackground.value = value
+        prefs.edit().putBoolean(KEY_PAUSE_VIDEO_BG, value).apply()
+    }
+
     fun setPhotosPerPage(value: Int) {
         val v = normalizePhotosPerPage(value)
         _photosPerPage.value = v
@@ -114,6 +139,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_PHOTOS_PER_PAGE = "photos_per_page"
         private const val KEY_DUP_MODE = "duplicate_mode"
         private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
+        private const val KEY_SORT_ORDER = "sort_order"
+        private const val KEY_PAUSE_VIDEO_BG = "pause_video_bg"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)

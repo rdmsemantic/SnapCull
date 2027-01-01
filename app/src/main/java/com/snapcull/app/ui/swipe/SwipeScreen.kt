@@ -15,7 +15,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,14 +41,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -62,6 +68,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,9 +94,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
@@ -100,6 +111,7 @@ import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
 import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.DuplicateMode
+import com.snapcull.app.data.SortOrder
 import com.snapcull.app.data.db.MediaStateEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
@@ -143,21 +155,34 @@ data class DuplicateGroupUi(
 
 enum class FilterType { ALL, PHOTOS, VIDEOS }
 
+fun folderKeyOf(item: MediaItem): String =
+    item.relativePath.trimEnd('/').ifBlank { "(raíz)" }
+
 data class MediaFilter(
     val type: FilterType = FilterType.ALL,
     val minSizeBytes: Long = 0L,
+    val maxSizeBytes: Long? = null,
     val year: Int? = null,
     val month: Int? = null,
+    val query: String = "",
+    val folder: String? = null,
 ) {
+    /** Tamaño personalizado activo (no es ninguno de los chips rápidos). */
+    val isCustomSize: Boolean
+        get() = maxSizeBytes != null || minSizeBytes !in listOf(0L, SIZE_10_MB, SIZE_50_MB)
+
     val isActive: Boolean
-        get() = type != FilterType.ALL || minSizeBytes > 0L || year != null || month != null
+        get() = type != FilterType.ALL || minSizeBytes > 0L || maxSizeBytes != null ||
+            year != null || month != null || query.isNotBlank() || folder != null
 
     /** Número de criterios de filtro activos (para el badge del icono). */
     val activeCount: Int
         get() = (if (type != FilterType.ALL) 1 else 0) +
-            (if (minSizeBytes > 0L) 1 else 0) +
+            (if (minSizeBytes > 0L || maxSizeBytes != null) 1 else 0) +
             (if (year != null) 1 else 0) +
-            (if (month != null) 1 else 0)
+            (if (month != null) 1 else 0) +
+            (if (query.isNotBlank()) 1 else 0) +
+            (if (folder != null) 1 else 0)
 
     /** Resumen legible de los filtros activos (p. ej. "Fotos · > 10 MB · 2025 · mar"). */
     fun summary(): String {
@@ -167,9 +192,17 @@ data class MediaFilter(
             FilterType.VIDEOS -> parts.add("Vídeos")
             FilterType.ALL -> {}
         }
-        if (minSizeBytes > 0L) parts.add("> ${minSizeBytes / (1024 * 1024)} MB")
+        val mb = 1024L * 1024L
+        when {
+            minSizeBytes > 0L && maxSizeBytes != null ->
+                parts.add("${minSizeBytes / mb}–${maxSizeBytes!! / mb} MB")
+            minSizeBytes > 0L -> parts.add("> ${minSizeBytes / mb} MB")
+            maxSizeBytes != null -> parts.add("< ${maxSizeBytes / mb} MB")
+        }
         year?.let { parts.add(it.toString()) }
         month?.let { parts.add(SHORT_MONTHS.getOrElse(it) { "" }) }
+        if (query.isNotBlank()) parts.add("\"${query.trim()}\"")
+        folder?.let { parts.add(it.substringAfterLast('/')) }
         return parts.joinToString(" · ")
     }
 
@@ -180,6 +213,9 @@ data class MediaFilter(
             FilterType.VIDEOS -> item.isVideo
         }
         if (!typeOk || item.sizeBytes < minSizeBytes) return false
+        if (maxSizeBytes != null && item.sizeBytes > maxSizeBytes) return false
+        if (query.isNotBlank() && !item.fileName.contains(query.trim(), ignoreCase = true)) return false
+        if (folder != null && folderKeyOf(item) != folder) return false
         if (year == null && month == null) return true
         if (item.dateTaken <= 0) return false
         val c = Calendar.getInstance().apply { timeInMillis = item.dateTaken }
@@ -241,6 +277,12 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     val availableMonths: StateFlow<List<Int>> = _availableMonths
     private val _duplicateGroups = MutableStateFlow<List<DuplicateGroupUi>>(emptyList())
     val duplicateGroups: StateFlow<List<DuplicateGroupUi>> = _duplicateGroups
+    private val _availableFolders = MutableStateFlow<List<String>>(emptyList())
+    val availableFolders: StateFlow<List<String>> = _availableFolders
+    val sortOrder: StateFlow<SortOrder> = settings.sortOrder
+
+    /** Claves aleatorias estables por ítem (modo orden RANDOM) durante la sesión. */
+    private val randomKeys = mutableMapOf<Long, Long>()
 
     /** Grupo tal cual viene del agregador, con los miembros aún pendientes (fuente). */
     private data class DupSourceGroup(val suggestedOriginalId: Long, val members: List<MediaItem>)
@@ -317,7 +359,20 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFilterType(type: FilterType) = updateFilter(_filter.value.copy(type = type))
 
-    fun setFilterMinSize(bytes: Long) = updateFilter(_filter.value.copy(minSizeBytes = bytes))
+    fun setFilterMinSize(bytes: Long) = updateFilter(_filter.value.copy(minSizeBytes = bytes, maxSizeBytes = null))
+
+    fun setFilterSizeRange(minBytes: Long, maxBytes: Long?) =
+        updateFilter(_filter.value.copy(minSizeBytes = minBytes, maxSizeBytes = maxBytes))
+
+    fun setFilterQuery(query: String) = updateFilter(_filter.value.copy(query = query))
+
+    fun setFilterFolder(folder: String?) = updateFilter(_filter.value.copy(folder = folder))
+
+    fun setSortOrder(order: SortOrder) {
+        if (settings.sortOrder.value == order) return
+        settings.setSortOrder(order)
+        rebuildFiltered()
+    }
 
     fun setFilterYear(year: Int?) = updateFilter(_filter.value.copy(year = year, month = null))
 
@@ -343,6 +398,11 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
             .sortedDescending()
         _availableYears.value = years
 
+        _availableFolders.value = allPending
+            .map { folderKeyOf(it.displayItem) }
+            .distinct()
+            .sorted()
+
         val selectedYear = _filter.value.year
         _availableMonths.value = if (selectedYear == null) {
             emptyList()
@@ -359,7 +419,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private fun rebuildFiltered() {
         val f = _filter.value
         val pendingForFilter = allPending.filter { f.matches(it.displayItem) }
-        val list = pendingForFilter.filter { it.displayItem.id !in decidedIds }
+        val list = sortList(pendingForFilter.filter { it.displayItem.id !in decidedIds })
         _items.value = list
         _total.value = pendingForFilter.size
         _reviewed.value = pendingForFilter.size - list.size
@@ -370,6 +430,16 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         rebuildDuplicateGroups()
     }
 
+    private fun sortList(list: List<SwipeItem>): List<SwipeItem> = when (settings.sortOrder.value) {
+        SortOrder.NEWEST -> list.sortedByDescending { it.displayItem.dateTaken }
+        SortOrder.OLDEST -> list.sortedBy { it.displayItem.dateTaken }
+        SortOrder.LARGEST -> list.sortedByDescending { it.displayItem.sizeBytes }
+        SortOrder.SMALLEST -> list.sortedBy { it.displayItem.sizeBytes }
+        SortOrder.RANDOM -> list.sortedBy {
+            randomKeys.getOrPut(it.displayItem.id) { kotlin.random.Random.nextLong() }
+        }
+    }
+
     fun load(deckId: String) {
         if (loadedDeckId == deckId) return
         loadedDeckId = deckId
@@ -377,6 +447,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         decidedIds.clear()
         decidedStatus.clear()
         duplicateSource = emptyList()
+        randomKeys.clear()
         _filter.value = MediaFilter()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -591,6 +662,10 @@ fun SwipeScreen(
         .settings.photosPerPage.collectAsState()
     val duplicateMode by vm.duplicateMode.collectAsState()
     val duplicateGroups by vm.duplicateGroups.collectAsState()
+    val sortOrder by vm.sortOrder.collectAsState()
+    val availableFolders by vm.availableFolders.collectAsState()
+    val pauseVideoInBackground by (context.applicationContext as SnapCullApplication)
+        .settings.pauseVideoInBackground.collectAsState()
 
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
@@ -673,19 +748,31 @@ fun SwipeScreen(
             ) {
                 FilterRow(
                     filter = filter,
+                    sortOrder = sortOrder,
                     onType = { vm.setFilterType(it) },
-                    onMinSize = { vm.setFilterMinSize(it) },
+                    onSizeRange = { min, max -> vm.setFilterSizeRange(min, max) },
                     showDate = showDateFilter,
                     availableYears = availableYears,
                     availableMonths = availableMonths,
+                    availableFolders = availableFolders,
                     onYear = { vm.setFilterYear(it) },
                     onMonth = { vm.setFilterMonth(it) },
+                    onSort = { vm.setSortOrder(it) },
+                    onQuery = { vm.setFilterQuery(it) },
+                    onFolder = { vm.setFilterFolder(it) },
                 )
             }
-            if (!showFilters && filter.isActive && canFilter) {
+            if (!showFilters && canFilter && (filter.isActive || sortOrder != SortOrder.NEWEST)) {
+                val summary = listOfNotNull(
+                    filter.summary().takeIf { it.isNotBlank() },
+                    if (sortOrder != SortOrder.NEWEST) "Orden: ${sortOrderLabel(sortOrder)}" else null,
+                ).joinToString(" · ")
                 ActiveFilterSummary(
-                    summary = filter.summary(),
-                    onClear = { vm.clearFilters() },
+                    summary = summary,
+                    onClear = {
+                        vm.clearFilters()
+                        vm.setSortOrder(SortOrder.NEWEST)
+                    },
                 )
             }
             if (isDuplicatesDeck && !scanning && deck != null) {
@@ -776,6 +863,7 @@ fun SwipeScreen(
                                 duplicateCount = dupCount,
                                 onSwipe = { vm.decision(it) },
                                 onOpenPreview = { previewItem = current },
+                                pauseInBackground = pauseVideoInBackground,
                             )
                         }
                     }
@@ -1266,18 +1354,38 @@ private fun ActiveFilterSummary(summary: String, onClear: () -> Unit) {
     }
 }
 
+private val SORT_OPTIONS = listOf(
+    SortOrder.NEWEST to "Recientes",
+    SortOrder.OLDEST to "Antiguas",
+    SortOrder.LARGEST to "Grandes",
+    SortOrder.SMALLEST to "Pequeñas",
+    SortOrder.RANDOM to "Aleatorio",
+)
+
+fun sortOrderLabel(order: SortOrder): String =
+    SORT_OPTIONS.firstOrNull { it.first == order }?.second ?: "Recientes"
+
 @Composable
 private fun FilterRow(
     filter: MediaFilter,
+    sortOrder: SortOrder,
     onType: (FilterType) -> Unit,
-    onMinSize: (Long) -> Unit,
+    onSizeRange: (Long, Long?) -> Unit,
+    onYear: (Int?) -> Unit,
+    onMonth: (Int?) -> Unit,
+    onSort: (SortOrder) -> Unit,
+    onQuery: (String) -> Unit,
+    onFolder: (String?) -> Unit,
     showDate: Boolean,
     availableYears: List<Int>,
     availableMonths: List<Int>,
-    onYear: (Int?) -> Unit,
-    onMonth: (Int?) -> Unit,
+    availableFolders: List<String>,
 ) {
+    var showSizeDialog by remember { mutableStateOf(false) }
+    var showFolderDialog by remember { mutableStateOf(false) }
+
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        // Tipo
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1298,26 +1406,92 @@ private fun FilterRow(
                 label = { Text("Vídeos") },
             )
         }
+
+        // Orden
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for ((order, label) in SORT_OPTIONS) {
+                FilterChip(
+                    selected = sortOrder == order,
+                    onClick = { onSort(order) },
+                    label = { Text(label) },
+                )
+            }
+        }
+
+        // Tamaño
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
-                selected = filter.minSizeBytes == 0L,
-                onClick = { onMinSize(0L) },
+                selected = filter.minSizeBytes == 0L && filter.maxSizeBytes == null,
+                onClick = { onSizeRange(0L, null) },
                 label = { Text("Cualquier tamaño") },
             )
             FilterChip(
-                selected = filter.minSizeBytes == SIZE_10_MB,
-                onClick = { onMinSize(SIZE_10_MB) },
+                selected = filter.minSizeBytes == SIZE_10_MB && filter.maxSizeBytes == null,
+                onClick = { onSizeRange(SIZE_10_MB, null) },
                 label = { Text("> 10 MB") },
             )
             FilterChip(
-                selected = filter.minSizeBytes == SIZE_50_MB,
-                onClick = { onMinSize(SIZE_50_MB) },
+                selected = filter.minSizeBytes == SIZE_50_MB && filter.maxSizeBytes == null,
+                onClick = { onSizeRange(SIZE_50_MB, null) },
                 label = { Text("> 50 MB") },
             )
+            FilterChip(
+                selected = filter.isCustomSize,
+                onClick = { showSizeDialog = true },
+                label = {
+                    Text(
+                        if (filter.isCustomSize) {
+                            val mb = 1024L * 1024L
+                            listOfNotNull(
+                                filter.minSizeBytes.takeIf { it > 0 }?.let { "${it / mb} MB" } ?: if (filter.maxSizeBytes != null) "0 MB" else null,
+                                filter.maxSizeBytes?.let { "${it / mb} MB" }?.let { if (filter.minSizeBytes > 0) "– $it" else "≤ $it" },
+                            ).joinToString("")
+                        } else {
+                            "Personalizado…"
+                        }
+                    )
+                },
+            )
         }
+
+        // Buscar por nombre de archivo
+        OutlinedTextField(
+            value = filter.query,
+            onValueChange = onQuery,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            singleLine = true,
+            placeholder = { Text("Buscar por nombre de archivo…", style = MaterialTheme.typography.bodySmall) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (filter.query.isNotEmpty()) {
+                    IconButton(onClick = { onQuery("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Limpiar búsqueda")
+                    }
+                }
+            },
+        )
+
+        // Carpeta
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = filter.folder != null,
+                onClick = { showFolderDialog = true },
+                label = {
+                    Text("Carpeta: " + (filter.folder?.let { it.substringAfterLast('/').ifBlank { it } } ?: "Todas"))
+                },
+            )
+        }
+
         if (showDate) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1356,6 +1530,85 @@ private fun FilterRow(
                 }
             }
         }
+    }
+
+    if (showSizeDialog) {
+        var minTxt by remember { mutableStateOf(if (filter.minSizeBytes > 0) (filter.minSizeBytes / (1024 * 1024)).toString() else "") }
+        var maxTxt by remember { mutableStateOf(filter.maxSizeBytes?.let { (it / (1024 * 1024)).toString() } ?: "") }
+        AlertDialog(
+            onDismissRequest = { showSizeDialog = false },
+            title = { Text("Tamaño personalizado (MB)") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = minTxt,
+                        onValueChange = { v -> minTxt = v.filter { it.isDigit() } },
+                        label = { Text("Mínimo") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = maxTxt,
+                        onValueChange = { v -> maxTxt = v.filter { it.isDigit() } },
+                        label = { Text("Máximo (vacío = sin límite)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val mb = 1024L * 1024L
+                        var minB = (minTxt.toLongOrNull() ?: 0L) * mb
+                        var maxB = maxTxt.toLongOrNull()?.times(mb)
+                        if (maxB != null && maxB < minB) {
+                            val t = minB; minB = maxB; maxB = t
+                        }
+                        onSizeRange(minB, maxB)
+                        showSizeDialog = false
+                    },
+                ) { Text("Aplicar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSizeDialog = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    if (showFolderDialog) {
+        AlertDialog(
+            onDismissRequest = { showFolderDialog = false },
+            title = { Text("Carpeta") },
+            text = {
+                Column {
+                    Text(
+                        "Todas las carpetas",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onFolder(null); showFolderDialog = false }
+                            .padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(availableFolders) { f ->
+                            Text(
+                                f,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onFolder(f); showFolderDialog = false }
+                                    .padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFolderDialog = false }) { Text("Cerrar") }
+            },
+        )
     }
 }
 
@@ -1475,6 +1728,7 @@ private fun SwipeCard(
     duplicateCount: Int? = null,
     onSwipe: (MediaStatus) -> Unit,
     onOpenPreview: () -> Unit = {},
+    pauseInBackground: Boolean = true,
 ) {
     val context = LocalContext.current
     val swipeThreshold by (context.applicationContext as SnapCullApplication)
@@ -1510,6 +1764,36 @@ private fun SwipeCard(
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer?.release() }
     }
+
+    // Pausa la reproducción al pasar la app a segundo plano y la reanuda al volver.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(exoPlayer, lifecycleOwner, pauseInBackground) {
+        if (exoPlayer == null) {
+            onDispose { }
+        } else {
+            var wasPlaying = false
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> {
+                        if (pauseInBackground && exoPlayer.playWhenReady) {
+                            wasPlaying = true
+                            exoPlayer.pause()
+                        }
+                    }
+                    Lifecycle.Event.ON_START -> {
+                        if (pauseInBackground && wasPlaying) {
+                            wasPlaying = false
+                            exoPlayer.play()
+                        }
+                    }
+                    else -> {}
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+    }
+
     var muted by remember(item.id) { mutableStateOf(true) }
 
     var widthPx = 0f

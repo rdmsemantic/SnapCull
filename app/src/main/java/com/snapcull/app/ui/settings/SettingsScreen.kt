@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -82,6 +83,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val blurSensitivity: StateFlow<BlurSensitivity> = settings.blurSensitivity
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
     val excludedFolders: StateFlow<Set<String>> = settings.excludedFolders
+    val pauseVideoInBackground: StateFlow<Boolean> = settings.pauseVideoInBackground
 
     init {
         refreshCounts()
@@ -159,6 +161,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setSwipeThreshold(value: Float) = settings.setSwipeThreshold(value)
     fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
     fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
+    fun setPauseVideoInBackground(value: Boolean) = settings.setPauseVideoInBackground(value)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -177,6 +180,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val photosPerPage by vm.photosPerPage.collectAsState()
     val folders by vm.folders.collectAsState()
     val excludedFolders by vm.excludedFolders.collectAsState()
+    val pauseVideoBg by vm.pauseVideoInBackground.collectAsState()
 
     var confirm by remember { mutableStateOf<ResetConfirmation?>(null) }
     var showFoldersDialog by remember { mutableStateOf(false) }
@@ -288,6 +292,30 @@ fun SettingsScreen(onBack: () -> Unit) {
                     onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_HIGH) },
                     label = { Text("Alta") },
                 )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // ---------------------------------------------------- Reproducción
+            SectionTitle("Reproducción")
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pausar vídeo en segundo plano", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Los vídeos se pausan al salir de la app y se reanudan al volver.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = pauseVideoBg,
+                        onCheckedChange = { vm.setPauseVideoInBackground(it) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))
