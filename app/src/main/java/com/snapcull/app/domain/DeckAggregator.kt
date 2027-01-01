@@ -55,7 +55,7 @@ class DeckAggregator(
     private val blurDetector = BlurDetector(repo)
 
     suspend fun getDecks(): List<Deck> = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = visibleItems()
         val states = dao.all().associate { it.mediaId to it.status }
         val decided = states.filterValues { it != MediaStatus.PENDING.name }.keys
         val now = Calendar.getInstance()
@@ -197,7 +197,7 @@ class DeckAggregator(
     }
 
     suspend fun itemsFor(deck: Deck): List<MediaItem> = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = visibleItems()
         when (deck.type) {
             DeckType.ALL -> all
             DeckType.DATE, DeckType.TYPE, DeckType.FOLDERS -> emptyList()
@@ -243,7 +243,7 @@ class DeckAggregator(
 
     /** Desglose de "Por fecha": meses con contenido agrupados por año (descendente). */
     suspend fun monthGroups(): List<YearMonths> = withContext(Dispatchers.IO) {
-        val decks = buildMonthDecks(repo.allItems(), decidedIds())
+        val decks = buildMonthDecks(visibleItems(), decidedIds())
         decks
             .groupBy { parseMonthId(it.id).first }
             .toSortedMap(compareByDescending { it })
@@ -252,7 +252,7 @@ class DeckAggregator(
 
     /** Categorías de "Por tipo" (solo las que tienen contenido), en orden fijo. */
     suspend fun typeDecks(): List<Deck> = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = visibleItems()
         val decided = decidedIds()
         val map = typeClassifier.categoriesFor(all)
         val order = listOf(
@@ -296,13 +296,13 @@ class DeckAggregator(
     // --------------------------------------------------------------- borrosas
 
     suspend fun hasAnalyzedBlurry(): Boolean = withContext(Dispatchers.IO) {
-        val all = analysisItems(repo.allItems())
+        val all = analysisItems(visibleItems())
         isBlurAnalyzed(all, dao.allBlur().associateBy { it.mediaId })
     }
 
     suspend fun scanBlurry(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
-            val all = analysisItems(repo.allItems())
+            val all = analysisItems(visibleItems())
             val cached = dao.allBlur().associateBy { it.mediaId }
             val newScores = blurDetector.computeScores(all, cached, onProgress)
             if (newScores.isNotEmpty()) dao.upsertBlur(newScores)
@@ -351,7 +351,7 @@ class DeckAggregator(
 
     /** Desglose de "Por carpeta": una entrada por carpeta (ordenadas por tamaño). */
     suspend fun folderDecks(): List<Deck> = withContext(Dispatchers.IO) {
-        buildFolderDecks(repo.allItems(), decidedIds())
+        buildFolderDecks(visibleItems(), decidedIds())
     }
 
     private fun folderKey(item: MediaItem): String =
@@ -437,13 +437,26 @@ class DeckAggregator(
         orphanBlur.chunked(500).forEach { dao.deleteBlur(it) }
     }
 
+    /**
+     * Ítems visibles para mazos y revisión. Si está activo el ajuste
+     * "excluir también de mazos y revisión", se quitan las carpetas excluidas.
+     */
+    private suspend fun visibleItems(): List<MediaItem> {
+        val all = repo.allItems()
+        return if (settings.excludeFoldersFromDecks.value) {
+            all.filter { !settings.isExcluded(it.relativePath) }
+        } else {
+            all
+        }
+    }
+
     /** Ítems que participan en los análisis (duplicados y borrosas), sin carpetas excluidas. */
     private fun analysisItems(all: List<MediaItem>): List<MediaItem> =
         all.filter { !settings.isExcluded(it.relativePath) }
 
     /** ¿Se ha analizado ya la galería? (todos los hashes de imagen al día) */
     suspend fun hasAnalyzedDuplicates(): Boolean = withContext(Dispatchers.IO) {
-        val all = analysisItems(repo.allItems())
+        val all = analysisItems(visibleItems())
         isAnalyzed(all, dao.allHashes().associateBy { it.mediaId })
     }
 
@@ -451,7 +464,7 @@ class DeckAggregator(
     suspend fun duplicateGroups(
         mode: DuplicateMode = settings.duplicateMode.value,
     ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        val all = analysisItems(repo.allItems())
+        val all = analysisItems(visibleItems())
         groupsFor(all, dao.allHashes().associateBy { it.mediaId }, mode)
     }
 
@@ -462,7 +475,7 @@ class DeckAggregator(
     suspend fun scanDuplicates(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        val all = analysisItems(repo.allItems())
+        val all = analysisItems(visibleItems())
         val cached = dao.allHashes().associateBy { it.mediaId }
         val newHashes = detector.computeHashes(all, cached, onProgress)
         if (newHashes.isNotEmpty()) dao.upsertHashes(newHashes)

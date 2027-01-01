@@ -116,7 +116,13 @@ import com.snapcull.app.data.db.MediaStateEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.DuplicateGroup
+import com.snapcull.app.data.model.FilterType
+import com.snapcull.app.data.model.MediaFilter
 import com.snapcull.app.data.model.MediaItem
+import com.snapcull.app.data.model.SHORT_MONTHS
+import com.snapcull.app.data.model.SIZE_10_MB
+import com.snapcull.app.data.model.SIZE_50_MB
+import com.snapcull.app.data.model.folderKeyOf
 import com.snapcull.app.data.model.MediaStatus
 import com.snapcull.app.util.formatBytes
 import kotlinx.coroutines.Job
@@ -151,86 +157,6 @@ data class DuplicateMember(
 data class DuplicateGroupUi(
     val members: List<DuplicateMember>,
     val suggestedOriginalId: Long,
-)
-
-enum class FilterType { ALL, PHOTOS, VIDEOS }
-
-fun folderKeyOf(item: MediaItem): String =
-    item.relativePath.trimEnd('/').ifBlank { "(raíz)" }
-
-data class MediaFilter(
-    val type: FilterType = FilterType.ALL,
-    val minSizeBytes: Long = 0L,
-    val maxSizeBytes: Long? = null,
-    val year: Int? = null,
-    val month: Int? = null,
-    val query: String = "",
-    val folder: String? = null,
-) {
-    /** Tamaño personalizado activo (no es ninguno de los chips rápidos). */
-    val isCustomSize: Boolean
-        get() = maxSizeBytes != null || minSizeBytes !in listOf(0L, SIZE_10_MB, SIZE_50_MB)
-
-    val isActive: Boolean
-        get() = type != FilterType.ALL || minSizeBytes > 0L || maxSizeBytes != null ||
-            year != null || month != null || query.isNotBlank() || folder != null
-
-    /** Número de criterios de filtro activos (para el badge del icono). */
-    val activeCount: Int
-        get() = (if (type != FilterType.ALL) 1 else 0) +
-            (if (minSizeBytes > 0L || maxSizeBytes != null) 1 else 0) +
-            (if (year != null) 1 else 0) +
-            (if (month != null) 1 else 0) +
-            (if (query.isNotBlank()) 1 else 0) +
-            (if (folder != null) 1 else 0)
-
-    /** Resumen legible de los filtros activos (p. ej. "Fotos · > 10 MB · 2025 · mar"). */
-    fun summary(): String {
-        val parts = mutableListOf<String>()
-        when (type) {
-            FilterType.PHOTOS -> parts.add("Fotos")
-            FilterType.VIDEOS -> parts.add("Vídeos")
-            FilterType.ALL -> {}
-        }
-        val mb = 1024L * 1024L
-        when {
-            minSizeBytes > 0L && maxSizeBytes != null ->
-                parts.add("${minSizeBytes / mb}–${maxSizeBytes!! / mb} MB")
-            minSizeBytes > 0L -> parts.add("> ${minSizeBytes / mb} MB")
-            maxSizeBytes != null -> parts.add("< ${maxSizeBytes / mb} MB")
-        }
-        year?.let { parts.add(it.toString()) }
-        month?.let { parts.add(SHORT_MONTHS.getOrElse(it) { "" }) }
-        if (query.isNotBlank()) parts.add("\"${query.trim()}\"")
-        folder?.let { parts.add(it.substringAfterLast('/')) }
-        return parts.joinToString(" · ")
-    }
-
-    fun matches(item: MediaItem): Boolean {
-        val typeOk = when (type) {
-            FilterType.ALL -> true
-            FilterType.PHOTOS -> !item.isVideo
-            FilterType.VIDEOS -> item.isVideo
-        }
-        if (!typeOk || item.sizeBytes < minSizeBytes) return false
-        if (maxSizeBytes != null && item.sizeBytes > maxSizeBytes) return false
-        if (query.isNotBlank() && !item.fileName.contains(query.trim(), ignoreCase = true)) return false
-        if (folder != null && folderKeyOf(item) != folder) return false
-        if (year == null && month == null) return true
-        if (item.dateTaken <= 0) return false
-        val c = Calendar.getInstance().apply { timeInMillis = item.dateTaken }
-        if (year != null && c.get(Calendar.YEAR) != year) return false
-        if (month != null && c.get(Calendar.MONTH) != month) return false
-        return true
-    }
-}
-
-val SIZE_10_MB = 10L * 1024 * 1024
-val SIZE_50_MB = 50L * 1024 * 1024
-
-val SHORT_MONTHS = arrayOf(
-    "ene", "feb", "mar", "abr", "may", "jun",
-    "jul", "ago", "sep", "oct", "nov", "dic",
 )
 
 private fun yearOf(millis: Long): Int =
@@ -280,6 +206,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val _availableFolders = MutableStateFlow<List<String>>(emptyList())
     val availableFolders: StateFlow<List<String>> = _availableFolders
     val sortOrder: StateFlow<SortOrder> = settings.sortOrder
+    val defaultFilter: StateFlow<MediaFilter?> = settings.defaultFilter
 
     /** Claves aleatorias estables por ítem (modo orden RANDOM) durante la sesión. */
     private val randomKeys = mutableMapOf<Long, Long>()
@@ -380,6 +307,16 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearFilters() = updateFilter(MediaFilter())
 
+    /** Guarda el filtro actual como filtro por defecto (se aplicará al abrir un mazo). */
+    fun saveDefaultFilter() {
+        val f = _filter.value
+        if (f.isActive) settings.setDefaultFilter(f)
+    }
+
+    fun clearDefaultFilter() {
+        settings.setDefaultFilter(null)
+    }
+
     private fun updateFilter(newFilter: MediaFilter) {
         if (_filter.value == newFilter) return
         _filter.value = newFilter
@@ -448,7 +385,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         decidedStatus.clear()
         duplicateSource = emptyList()
         randomKeys.clear()
-        _filter.value = MediaFilter()
+        _filter.value = settings.defaultFilter.value ?: MediaFilter()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val d = aggregator.deckById(deckId)
@@ -680,6 +617,7 @@ fun SwipeScreen(
     val duplicateGroups by vm.duplicateGroups.collectAsState()
     val sortOrder by vm.sortOrder.collectAsState()
     val availableFolders by vm.availableFolders.collectAsState()
+    val defaultFilter by vm.defaultFilter.collectAsState()
     val pauseVideoInBackground by (context.applicationContext as SnapCullApplication)
         .settings.pauseVideoInBackground.collectAsState()
 
@@ -776,6 +714,9 @@ fun SwipeScreen(
                     onSort = { vm.setSortOrder(it) },
                     onQuery = { vm.setFilterQuery(it) },
                     onFolder = { vm.setFilterFolder(it) },
+                    defaultFilter = defaultFilter,
+                    onSaveDefault = { vm.saveDefaultFilter() },
+                    onClearDefault = { vm.clearDefaultFilter() },
                 )
             }
             if (!showFilters && canFilter && (filter.isActive || sortOrder != SortOrder.NEWEST)) {
@@ -1392,6 +1333,9 @@ private fun FilterRow(
     onSort: (SortOrder) -> Unit,
     onQuery: (String) -> Unit,
     onFolder: (String?) -> Unit,
+    defaultFilter: MediaFilter?,
+    onSaveDefault: () -> Unit,
+    onClearDefault: () -> Unit,
     showDate: Boolean,
     availableYears: List<Int>,
     availableMonths: List<Int>,
@@ -1544,6 +1488,15 @@ private fun FilterRow(
                         label = { Text(SHORT_MONTHS[m]) },
                     )
                 }
+            }
+        }
+
+        // Filtro por defecto
+        if (defaultFilter != null && defaultFilter == filter) {
+            TextButton(onClick = onClearDefault) { Text("Quitar filtro por defecto") }
+        } else {
+            TextButton(onClick = onSaveDefault, enabled = filter.isActive) {
+                Text("Guardar como filtro por defecto")
             }
         }
     }
@@ -1710,7 +1663,20 @@ internal fun InfoOverlay(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onClose) { Text("Cerrar") }
+            val context = LocalContext.current
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = onClose) { Text("Cerrar") }
+                OutlinedButton(onClick = { com.snapcull.app.ui.util.shareMedia(context, item) }) {
+                    Text("Compartir")
+                }
+                OutlinedButton(onClick = { com.snapcull.app.ui.util.openInGallery(context, item) }) {
+                    Text("Abrir en galería")
+                }
+            }
         }
     }
 }

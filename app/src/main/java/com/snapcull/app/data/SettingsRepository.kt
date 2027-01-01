@@ -1,8 +1,12 @@
 package com.snapcull.app.data
 
 import android.content.Context
+import com.snapcull.app.data.model.FilterType
+import com.snapcull.app.data.model.MediaFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+import java.util.Calendar
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -84,6 +88,65 @@ class SettingsRepository(context: Context) {
     fun isExcluded(relativePath: String): Boolean =
         relativePath.trimEnd('/') in _excludedFolders.value
 
+    /** Aplicar también las carpetas excluidas a la lista de mazos y a la revisión. */
+    private val _excludeFoldersFromDecks = MutableStateFlow(
+        prefs.getBoolean(KEY_EXCLUDE_FROM_DECKS, false)
+    )
+    val excludeFoldersFromDecks: StateFlow<Boolean> = _excludeFoldersFromDecks
+
+    fun setExcludeFoldersFromDecks(value: Boolean) {
+        _excludeFoldersFromDecks.value = value
+        prefs.edit().putBoolean(KEY_EXCLUDE_FROM_DECKS, value).apply()
+    }
+
+    /** Filtro por defecto aplicado al abrir un mazo (null = sin filtro). */
+    private val _defaultFilter = MutableStateFlow(readDefaultFilter())
+    val defaultFilter: StateFlow<MediaFilter?> = _defaultFilter
+
+    fun setDefaultFilter(filter: MediaFilter?) {
+        _defaultFilter.value = filter
+        if (filter == null) {
+            prefs.edit().remove(KEY_DEFAULT_FILTER).apply()
+        } else {
+            val o = JSONObject()
+            o.put("type", filter.type.name)
+            o.put("min", filter.minSizeBytes)
+            filter.maxSizeBytes?.let { o.put("max", it) }
+            filter.year?.let { o.put("year", it) }
+            filter.month?.let { o.put("month", it) }
+            o.put("query", filter.query)
+            filter.folder?.let { o.put("folder", it) }
+            prefs.edit().putString(KEY_DEFAULT_FILTER, o.toString()).apply()
+        }
+    }
+
+    private fun readDefaultFilter(): MediaFilter? {
+        val s = prefs.getString(KEY_DEFAULT_FILTER, null) ?: return null
+        return runCatching {
+            val o = JSONObject(s)
+            MediaFilter(
+                type = FilterType.valueOf(o.optString("type", FilterType.ALL.name)),
+                minSizeBytes = o.optLong("min", 0L),
+                maxSizeBytes = if (o.has("max")) o.getLong("max") else null,
+                year = if (o.has("year")) o.getInt("year") else null,
+                month = if (o.has("month")) o.getInt("month") else null,
+                query = o.optString("query", ""),
+                folder = if (o.has("folder")) o.getString("folder") else null,
+            )
+        }.getOrNull()
+    }
+
+    /** En Estadísticas, mostrar la semana natural empezando en lunes. */
+    private val _weekStartsOnMonday = MutableStateFlow(
+        prefs.getBoolean(KEY_WEEK_MONDAY, Calendar.getInstance().firstDayOfWeek == Calendar.MONDAY)
+    )
+    val weekStartsOnMonday: StateFlow<Boolean> = _weekStartsOnMonday
+
+    fun setWeekStartsOnMonday(value: Boolean) {
+        _weekStartsOnMonday.value = value
+        prefs.edit().putBoolean(KEY_WEEK_MONDAY, value).apply()
+    }
+
     private val _sortOrder = MutableStateFlow(
         runCatching { SortOrder.valueOf(prefs.getString(KEY_SORT_ORDER, SortOrder.NEWEST.name)!!) }
             .getOrDefault(SortOrder.NEWEST)
@@ -141,6 +204,9 @@ class SettingsRepository(context: Context) {
         private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         private const val KEY_SORT_ORDER = "sort_order"
         private const val KEY_PAUSE_VIDEO_BG = "pause_video_bg"
+        private const val KEY_EXCLUDE_FROM_DECKS = "exclude_folders_from_decks"
+        private const val KEY_DEFAULT_FILTER = "default_filter"
+        private const val KEY_WEEK_MONDAY = "week_starts_monday"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)

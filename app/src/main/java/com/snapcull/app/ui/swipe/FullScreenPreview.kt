@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,11 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.snapcull.app.data.model.MediaStatus
+import com.snapcull.app.ui.util.shareMedia
 
 /**
  * Vista a pantalla completa de una foto (al tocarla en modo tarjeta o rejilla).
@@ -125,6 +128,14 @@ fun FullScreenPreview(
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
                 Icon(Icons.Filled.Close, contentDescription = "Cerrar vista", tint = Color.White)
+            }
+
+            val context = LocalContext.current
+            IconButton(
+                onClick = { shareMedia(context, display) },
+                modifier = Modifier.align(Alignment.TopEnd),
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = "Compartir", tint = Color.White)
             }
 
             Row(

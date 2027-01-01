@@ -84,6 +84,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
     val excludedFolders: StateFlow<Set<String>> = settings.excludedFolders
     val pauseVideoInBackground: StateFlow<Boolean> = settings.pauseVideoInBackground
+    val excludeFoldersFromDecks: StateFlow<Boolean> = settings.excludeFoldersFromDecks
+    val weekStartsOnMonday: StateFlow<Boolean> = settings.weekStartsOnMonday
 
     init {
         refreshCounts()
@@ -163,6 +165,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
     fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
     fun setPauseVideoInBackground(value: Boolean) = settings.setPauseVideoInBackground(value)
+    fun setExcludeFoldersFromDecks(value: Boolean) = settings.setExcludeFoldersFromDecks(value)
+    fun setWeekStartsOnMonday(value: Boolean) = settings.setWeekStartsOnMonday(value)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,6 +186,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val folders by vm.folders.collectAsState()
     val excludedFolders by vm.excludedFolders.collectAsState()
     val pauseVideoBg by vm.pauseVideoInBackground.collectAsState()
+    val excludeFromDecks by vm.excludeFoldersFromDecks.collectAsState()
+    val weekMonday by vm.weekStartsOnMonday.collectAsState()
 
     var confirm by remember { mutableStateOf<ResetConfirmation?>(null) }
     var showFoldersDialog by remember { mutableStateOf(false) }
@@ -377,15 +383,59 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
 
             Spacer(Modifier.height(12.dp))
             Card(Modifier.fillMaxWidth()) {
-                SettingRow(
-                    title = "Carpetas excluidas",
-                    subtitle = if (excludedFolders.isEmpty()) {
-                        "Ninguna · todas las carpetas se analizan (duplicados y borrosas)"
-                    } else {
-                        "${excludedFolders.size} carpetas excluidas de duplicados y borrosas"
-                    },
-                    onClick = { showFoldersDialog = true },
-                )
+                Column {
+                    SettingRow(
+                        title = "Carpetas excluidas",
+                        subtitle = if (excludedFolders.isEmpty()) {
+                            "Ninguna · todas las carpetas se analizan (duplicados y borrosas)"
+                        } else {
+                            "${excludedFolders.size} carpetas excluidas de duplicados y borrosas"
+                        },
+                        onClick = { showFoldersDialog = true },
+                    )
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Excluir también de mazos y revisión", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "Las carpetas excluidas no aparecerán en la lista de mazos ni al revisar.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = excludeFromDecks,
+                            onCheckedChange = { vm.setExcludeFoldersFromDecks(it) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // ---------------------------------------------------- Estadísticas
+            SectionTitle("Estadísticas")
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("La semana empieza en lunes", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "En el gráfico de evolución, el periodo Semana muestra la semana natural (lunes a domingo).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = weekMonday,
+                        onCheckedChange = { vm.setWeekStartsOnMonday(it) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))

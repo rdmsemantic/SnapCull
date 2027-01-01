@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -48,7 +49,9 @@ import com.snapcull.app.util.formatBytes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 enum class StatsPeriod(val label: String) { WEEK("Semana"), MONTH("Mes"), YEAR("Año") }
 enum class StatsMetric(val label: String) { REVIEWED("Revisadas"), DELETED("Eliminadas"), SPACE("Espacio (MB)") }
@@ -100,9 +103,11 @@ fun StatsScreen(onBack: () -> Unit) {
 
     var period by remember { mutableStateOf(StatsPeriod.WEEK) }
     var metric by remember { mutableStateOf(StatsMetric.REVIEWED) }
+    val weekStartsOnMonday by (LocalContext.current.applicationContext as SnapCullApplication)
+        .settings.weekStartsOnMonday.collectAsState()
 
-    val buckets = remember(period, metric, state.daily) {
-        buildBuckets(state.daily, period, metric)
+    val buckets = remember(period, metric, state.daily, weekStartsOnMonday) {
+        buildBuckets(state.daily, period, metric, weekStartsOnMonday)
     }
 
     Scaffold(
@@ -202,6 +207,7 @@ private fun buildBuckets(
     daily: List<DailyStatsEntity>,
     period: StatsPeriod,
     metric: StatsMetric,
+    weekStartsOnMonday: Boolean,
 ): List<Bucket> {
     val byDay = daily.associateBy { it.day }
     val today = LocalDate.now()
@@ -216,9 +222,13 @@ private fun buildBuckets(
     }
 
     return when (period) {
-        StatsPeriod.WEEK -> (6 downTo 0).map { offset ->
-            val d = today.minusDays(offset.toLong())
-            Bucket(d.dayOfMonth.toString(), dayValue(d), true)
+        StatsPeriod.WEEK -> {
+            val firstDay = if (weekStartsOnMonday) DayOfWeek.MONDAY else DayOfWeek.SUNDAY
+            val start = today.with(TemporalAdjusters.previousOrSame(firstDay))
+            (0L..6L).map { offset ->
+                val d = start.plusDays(offset)
+                Bucket(d.dayOfMonth.toString(), dayValue(d), true)
+            }
         }
         StatsPeriod.MONTH -> (29 downTo 0).mapIndexed { idx, offset ->
             val d = today.minusDays(offset.toLong())
