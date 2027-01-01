@@ -1,5 +1,8 @@
 package com.snapcull.app.data.model
 
+import android.content.res.Resources
+import com.snapcull.app.R
+import java.text.DateFormatSymbols
 import java.util.Calendar
 
 enum class FilterType { ALL, PHOTOS, VIDEOS }
@@ -7,13 +10,11 @@ enum class FilterType { ALL, PHOTOS, VIDEOS }
 val SIZE_10_MB = 10L * 1024 * 1024
 val SIZE_50_MB = 50L * 1024 * 1024
 
-val SHORT_MONTHS = arrayOf(
-    "ene", "feb", "mar", "abr", "may", "jun",
-    "jul", "ago", "sep", "oct", "nov", "dic",
-)
+/** Clave interna para la carpeta raíz (se guarda en filtros por defecto). */
+const val ROOT_FOLDER_KEY = "(raíz)"
 
 fun folderKeyOf(item: MediaItem): String =
-    item.relativePath.trimEnd('/').ifBlank { "(raíz)" }
+    item.relativePath.trimEnd('/').ifBlank { ROOT_FOLDER_KEY }
 
 data class MediaFilter(
     val type: FilterType = FilterType.ALL,
@@ -41,25 +42,30 @@ data class MediaFilter(
             (if (query.isNotBlank()) 1 else 0) +
             (if (folder != null) 1 else 0)
 
-    /** Resumen legible de los filtros activos (p. ej. "Fotos · > 10 MB · 2025 · mar"). */
-    fun summary(): String {
+    /** Resumen legible de los filtros activos, localizado. */
+    fun summary(res: Resources): String {
         val parts = mutableListOf<String>()
         when (type) {
-            FilterType.PHOTOS -> parts.add("Fotos")
-            FilterType.VIDEOS -> parts.add("Vídeos")
+            FilterType.PHOTOS -> parts.add(res.getString(R.string.photos))
+            FilterType.VIDEOS -> parts.add(res.getString(R.string.videos))
             FilterType.ALL -> {}
         }
         val mb = 1024L * 1024L
         when {
             minSizeBytes > 0L && maxSizeBytes != null ->
-                parts.add("${minSizeBytes / mb}–${maxSizeBytes!! / mb} MB")
-            minSizeBytes > 0L -> parts.add("> ${minSizeBytes / mb} MB")
-            maxSizeBytes != null -> parts.add("< ${maxSizeBytes / mb} MB")
+                parts.add(res.getString(R.string.size_range, (minSizeBytes / mb).toInt(), (maxSizeBytes!! / mb).toInt()))
+            minSizeBytes > 0L -> parts.add(res.getString(R.string.size_min, (minSizeBytes / mb).toInt()))
+            maxSizeBytes != null -> parts.add(res.getString(R.string.size_max, (maxSizeBytes / mb).toInt()))
         }
         year?.let { parts.add(it.toString()) }
-        month?.let { parts.add(SHORT_MONTHS.getOrElse(it) { "" }) }
-        if (query.isNotBlank()) parts.add("\"${query.trim()}\"")
-        folder?.let { parts.add(it.substringAfterLast('/')) }
+        month?.let {
+            val months = DateFormatSymbols.getInstance(res.configuration.locales[0]).shortMonths
+            parts.add(months.getOrElse(it) { "" })
+        }
+        if (query.isNotBlank()) parts.add(res.getString(R.string.query_quoted, query.trim()))
+        folder?.let {
+            parts.add(if (it == ROOT_FOLDER_KEY) res.getString(R.string.root_folder) else it.substringAfterLast('/'))
+        }
         return parts.joinToString(" · ")
     }
 

@@ -17,7 +17,7 @@ fun shareMedia(context: Context, item: MediaItem) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching {
-        context.startActivity(Intent.createChooser(send, "Compartir"))
+        context.startActivity(Intent.createChooser(send, context.getString(com.snapcull.app.R.string.share)))
     }
 }
 

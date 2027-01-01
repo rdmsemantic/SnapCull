@@ -1,6 +1,8 @@
 package com.snapcull.app.data
 
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.snapcull.app.data.model.FilterType
 import com.snapcull.app.data.model.MediaFilter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,11 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** Paleta de color de la app (independiente del modo claro/oscuro). */
 enum class AppPalette(val label: String) {
     VERDE("Verde"), MORADO("Morado"), NARANJA("Naranja"), AZUL("Azul"),
+}
+
+/** Idioma de la app. SYSTEM usa el idioma del dispositivo. */
+enum class AppLanguage(val tag: String) {
+    SYSTEM(""), SPANISH("es"), ENGLISH("en"), FRENCH("fr"), BASQUE("eu"), GERMAN("de"),
 }
 
 /** Sensibilidad de detección de fotos borrosas: a mayor umbral, más fotos se marcan. */
@@ -51,6 +58,28 @@ class SettingsRepository(context: Context) {
     fun setAppPalette(palette: AppPalette) {
         _appPalette.value = palette
         prefs.edit().putString(KEY_PALETTE, palette.name).apply()
+    }
+
+    private val _appLanguage = MutableStateFlow(
+        runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.name)!!) }
+            .getOrDefault(AppLanguage.SYSTEM)
+    )
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage
+
+    fun setAppLanguage(language: AppLanguage) {
+        _appLanguage.value = language
+        prefs.edit().putString(KEY_LANGUAGE, language.name).apply()
+        applyAppLanguage()
+    }
+
+    /** Aplica el idioma guardado a toda la app (AppCompat recrea la actividad si cambia). */
+    fun applyAppLanguage() {
+        val tag = _appLanguage.value.tag
+        val locales = if (tag.isBlank()) LocaleListCompat.getEmptyLocaleList()
+        else LocaleListCompat.forLanguageTags(tag)
+        if (AppCompatDelegate.getApplicationLocales() != locales) {
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
     }
 
     private val _swipeThreshold = MutableStateFlow(
@@ -224,6 +253,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_DEFAULT_FILTER = "default_filter"
         private const val KEY_WEEK_MONDAY = "week_starts_monday"
         private const val KEY_PALETTE = "theme_palette"
+        private const val KEY_LANGUAGE = "app_language"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)

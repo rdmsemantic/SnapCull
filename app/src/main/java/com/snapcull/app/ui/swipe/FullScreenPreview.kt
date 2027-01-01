@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.snapcull.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -112,7 +114,7 @@ fun FullScreenPreview(
 
             if (dupCount != null && dupCount > 0) {
                 Text(
-                    "$dupCount duplicadas",
+                    stringResource(R.string.dup_count, dupCount),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(start = 60.dp, top = 14.dp)
@@ -127,7 +129,7 @@ fun FullScreenPreview(
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "Cerrar vista", tint = Color.White)
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_preview), tint = Color.White)
             }
 
             val context = LocalContext.current
@@ -135,7 +137,7 @@ fun FullScreenPreview(
                 onClick = { shareMedia(context, display) },
                 modifier = Modifier.align(Alignment.TopEnd),
             ) {
-                Icon(Icons.Filled.Share, contentDescription = "Compartir", tint = Color.White)
+                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share), tint = Color.White)
             }
 
             Row(
@@ -147,7 +149,7 @@ fun FullScreenPreview(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { showInfo = true }) {
-                    Icon(Icons.Filled.Info, contentDescription = "Detalle", tint = Color.White)
+                    Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.detail), tint = Color.White)
                 }
                 FilledIconButton(
                     onClick = {
@@ -158,7 +160,7 @@ fun FullScreenPreview(
                         containerColor = MaterialTheme.colorScheme.tertiary,
                     ),
                 ) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Enviar a la papelera")
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.send_to_trash))
                 }
                 FilledIconButton(
                     onClick = {
@@ -166,7 +168,7 @@ fun FullScreenPreview(
                         onClose()
                     },
                 ) {
-                    Icon(Icons.Filled.Favorite, contentDescription = "Conservar")
+                    Icon(Icons.Filled.Favorite, contentDescription = stringResource(R.string.keep))
                 }
             }
 

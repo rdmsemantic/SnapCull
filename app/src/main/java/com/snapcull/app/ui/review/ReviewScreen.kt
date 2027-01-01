@@ -44,6 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.snapcull.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -194,10 +197,10 @@ fun ReviewScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Revisar borrado") },
+                title = { Text(stringResource(R.string.review_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -206,9 +209,9 @@ fun ReviewScreen(onBack: () -> Unit) {
         if (state.items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No hay elementos en la cola de borrado.")
+                    Text(stringResource(R.string.review_empty))
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = onBack) { Text("Volver") }
+                    Button(onClick = onBack) { Text(stringResource(R.string.review_back)) }
                 }
             }
         } else {
@@ -233,9 +236,9 @@ fun ReviewScreen(onBack: () -> Unit) {
                 val nothingSelected = state.selected.isEmpty()
                 Text(
                     if (nothingSelected) {
-                        "Se conservarán los ${state.items.size} elementos de la cola."
+                        stringResource(R.string.review_keep_all_summary, state.items.size)
                     } else {
-                        "Espacio a liberar: ${formatBytes(totalBytes)}"
+                        stringResource(R.string.review_space, formatBytes(totalBytes))
                     },
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.titleMedium,
@@ -253,9 +256,9 @@ fun ReviewScreen(onBack: () -> Unit) {
                     val total = state.items.size
                     Text(
                         when {
-                            nothingSelected -> "No borrar ninguno"
-                            count == total -> "Borrar $count elementos"
-                            else -> "Borrar $count de $total"
+                            nothingSelected -> stringResource(R.string.review_delete_none)
+                            count == total -> pluralStringResource(R.plurals.review_delete_count, count, count)
+                            else -> stringResource(R.string.review_delete_of, count, total)
                         }
                     )
                 }
@@ -319,7 +322,7 @@ private fun GridItem(
 
         Icon(
             imageVector = Icons.Filled.CheckCircle,
-            contentDescription = if (selected) "Seleccionado" else "No seleccionado",
+            contentDescription = stringResource(if (selected) R.string.selected else R.string.not_selected),
             tint = if (selected) Color(0xFFEF5350) else Color.White.copy(alpha = 0.7f),
             modifier = Modifier
                 .align(Alignment.TopEnd)

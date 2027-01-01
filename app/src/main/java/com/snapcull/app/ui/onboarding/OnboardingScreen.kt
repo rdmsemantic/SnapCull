@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.snapcull.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
@@ -114,18 +116,16 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(24.dp))
-            Text("Snap Cull", style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(16.dp))
             Text(
-                "Revisa tu galería como si fuera una app de citas: desliza a la derecha para conservar " +
-                    "y a la izquierda para enviar a la papelera. Nada se elimina sin tu confirmación.",
+                stringResource(R.string.onboarding_body),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Al borrar se usa la papelera de Android. Si tienes copias en Google Fotos, " +
-                    "puede que la copia en la nube se conserve aparte.",
+                stringResource(R.string.onboarding_warning),
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,7 +133,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(32.dp))
             if (!access) {
                 Button(onClick = { launcher.launch(MediaPermissions.required().toTypedArray()) }) {
-                    Text("Dar acceso a la galería")
+                    Text(stringResource(R.string.onboarding_grant))
                 }
             }
         }

@@ -93,7 +93,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
@@ -109,6 +112,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
+import com.snapcull.app.R
 import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.SortOrder
@@ -119,11 +123,11 @@ import com.snapcull.app.data.model.DuplicateGroup
 import com.snapcull.app.data.model.FilterType
 import com.snapcull.app.data.model.MediaFilter
 import com.snapcull.app.data.model.MediaItem
-import com.snapcull.app.data.model.SHORT_MONTHS
 import com.snapcull.app.data.model.SIZE_10_MB
 import com.snapcull.app.data.model.SIZE_50_MB
 import com.snapcull.app.data.model.folderKeyOf
 import com.snapcull.app.data.model.MediaStatus
+import com.snapcull.app.data.model.ROOT_FOLDER_KEY
 import com.snapcull.app.util.formatBytes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,6 +136,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
+import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -662,7 +667,7 @@ fun SwipeScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -675,7 +680,7 @@ fun SwipeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.FilterList,
-                                    contentDescription = if (showFilters) "Ocultar filtros" else "Mostrar filtros",
+                                    contentDescription = stringResource(if (showFilters) R.string.hide_filters else R.string.show_filters),
                                 )
                             }
                         }
@@ -684,7 +689,7 @@ fun SwipeScreen(
                         BadgedBox(
                             badge = { if (trashCount > 0) Badge { Text("$trashCount") } }
                         ) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Revisar cola de borrado")
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.review_trash_queue))
                         }
                     }
                 },
@@ -723,8 +728,8 @@ fun SwipeScreen(
             }
             if (!showFilters && canFilter && (filter.isActive || sortOrder != SortOrder.NEWEST)) {
                 val summary = listOfNotNull(
-                    filter.summary().takeIf { it.isNotBlank() },
-                    if (sortOrder != SortOrder.NEWEST) "Orden: ${sortOrderLabel(sortOrder)}" else null,
+                    filter.summary(LocalContext.current.resources).takeIf { it.isNotBlank() },
+                    if (sortOrder != SortOrder.NEWEST) stringResource(R.string.sort_label, stringResource(sortOrderLabel(sortOrder))) else null,
                 ).joinToString(" · ")
                 ActiveFilterSummary(
                     summary = summary,
@@ -764,9 +769,9 @@ fun SwipeScreen(
                         done = scanProgress.first,
                         total = scanProgress.second,
                         message = if (deck?.type == DeckType.BLURRY) {
-                            "Analizando la nitidez de las fotos…"
+                            stringResource(R.string.scanning_blur)
                         } else {
-                            "Analizando la galería en busca de fotos duplicadas…"
+                            stringResource(R.string.scanning_duplicates)
                         },
                         onCancel = {
                             vm.cancelScan()
@@ -842,14 +847,14 @@ fun SwipeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { vm.undo() }, enabled = canUndo) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Deshacer")
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.undo))
                 }
                 if (!gridMode && !isDuplicatesDeck) {
                     IconButton(
                         onClick = { infoItem = if (infoItem == null) items.firstOrNull() else null },
                         enabled = !finished,
                     ) {
-                        Icon(Icons.Filled.Info, contentDescription = "Información")
+                        Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.info))
                     }
                     FilledIconButton(
                         onClick = { vm.decision(MediaStatus.TRASH_QUEUED) },
@@ -857,7 +862,7 @@ fun SwipeScreen(
                             containerColor = MaterialTheme.colorScheme.tertiary,
                         ),
                     ) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Enviar a la papelera")
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.send_to_trash))
                     }
                     FilledIconButton(
                         onClick = {
@@ -866,9 +871,9 @@ fun SwipeScreen(
                         },
                     ) {
                         if (isKeptDeck) {
-                            Icon(Icons.Filled.Restore, contentDescription = "Restaurar")
+                            Icon(Icons.Filled.Restore, contentDescription = stringResource(R.string.restore))
                         } else {
-                            Icon(Icons.Filled.Favorite, contentDescription = "Conservar")
+                            Icon(Icons.Filled.Favorite, contentDescription = stringResource(R.string.keep))
                         }
                     }
                 }
@@ -892,19 +897,19 @@ private fun DuplicateModeRow(mode: DuplicateMode, onChange: (DuplicateMode) -> U
             FilterChip(
                 selected = mode == DuplicateMode.EXACT,
                 onClick = { onChange(DuplicateMode.EXACT) },
-                label = { Text("Exactos") },
+                label = { Text(stringResource(R.string.dup_mode_exact)) },
             )
             FilterChip(
                 selected = mode == DuplicateMode.SIMILAR,
                 onClick = { onChange(DuplicateMode.SIMILAR) },
-                label = { Text("Similares") },
+                label = { Text(stringResource(R.string.dup_mode_similar)) },
             )
         }
         Text(
             if (mode == DuplicateMode.EXACT) {
-                "Fotos idénticas: conserva la más antigua."
+                stringResource(R.string.dup_exact_hint)
             } else {
-                "Ráfagas y fotos casi iguales: conserva la de mayor resolución."
+                stringResource(R.string.dup_similar_hint)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -932,10 +937,10 @@ private fun DuplicateGroupsBoard(
         ) { index, group ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val pendingCount = group.members.count { it.decidedStatus == null }
-                val suffix = if (pendingCount < group.members.size) " · $pendingCount pendientes" else ""
+                val suffix = if (pendingCount < group.members.size) stringResource(R.string.pending_suffix, pendingCount) else ""
                 val n = group.members.size
                 Text(
-                    "Grupo ${index + 1} · $n ${if (n == 1) "foto" else "fotos"}$suffix",
+                    stringResource(R.string.dup_group_title, index + 1, n, stringResource(if (n == 1) R.string.dup_group_photo else R.string.dup_group_photos), suffix),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -993,7 +998,7 @@ private fun DuplicatePhotoCard(
             )
             if (suggested) {
                 Text(
-                    "Original sugerida",
+                    stringResource(R.string.suggested_original),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
@@ -1007,9 +1012,9 @@ private fun DuplicatePhotoCard(
             }
             if (decided != null) {
                 val label = when (decided) {
-                    MediaStatus.KEEP -> "Conservada"
-                    MediaStatus.TRASH_QUEUED -> "En cola de borrado"
-                    MediaStatus.DELETED -> "Eliminada"
+                    MediaStatus.KEEP -> stringResource(R.string.status_kept)
+                    MediaStatus.TRASH_QUEUED -> stringResource(R.string.status_queued)
+                    MediaStatus.DELETED -> stringResource(R.string.status_deleted)
                     else -> ""
                 }
                 Box(
@@ -1035,7 +1040,7 @@ private fun DuplicatePhotoCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onInfo(item) }, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Filled.Info, contentDescription = "Detalle", modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.detail), modifier = Modifier.size(20.dp))
             }
             FilledIconButton(
                 onClick = { onDecision(item, MediaStatus.TRASH_QUEUED) },
@@ -1047,7 +1052,7 @@ private fun DuplicatePhotoCard(
             ) {
                 Icon(
                     Icons.Filled.Delete,
-                    contentDescription = "Enviar a la papelera",
+                    contentDescription = stringResource(R.string.send_to_trash),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1058,7 +1063,7 @@ private fun DuplicatePhotoCard(
             ) {
                 Icon(
                     Icons.Filled.Favorite,
-                    contentDescription = "Conservar",
+                    contentDescription = stringResource(R.string.keep),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1073,13 +1078,13 @@ private fun GridNoPhotosMessage() {
         modifier = Modifier.padding(24.dp),
     ) {
         Text(
-            "No quedan fotos por revisar en modo rejilla",
+            stringResource(R.string.grid_no_photos),
             style = MaterialTheme.typography.titleMedium,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Los vídeos se revisan en modo 1 foto (deslizar).",
+            stringResource(R.string.grid_videos_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1185,7 +1190,7 @@ private fun BoardCard(
             )
             if (dupCount != null && dupCount > 0) {
                 Text(
-                    "$dupCount duplicadas",
+                    stringResource(R.string.dup_count, dupCount),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
@@ -1206,7 +1211,7 @@ private fun BoardCard(
             IconButton(onClick = { onInfo(entry) }, modifier = Modifier.size(buttonSize)) {
                 Icon(
                     Icons.Filled.Info,
-                    contentDescription = "Detalle",
+                    contentDescription = stringResource(R.string.detail),
                     modifier = Modifier.size(iconSize),
                 )
             }
@@ -1219,7 +1224,7 @@ private fun BoardCard(
             ) {
                 Icon(
                     Icons.Filled.Delete,
-                    contentDescription = "Enviar a la papelera",
+                    contentDescription = stringResource(R.string.send_to_trash),
                     modifier = Modifier.size(iconSize),
                 )
             }
@@ -1232,13 +1237,13 @@ private fun BoardCard(
                 if (keptDeck) {
                     Icon(
                         Icons.Filled.Restore,
-                        contentDescription = "Restaurar",
+                        contentDescription = stringResource(R.string.restore),
                         modifier = Modifier.size(iconSize),
                     )
                 } else {
                     Icon(
                         Icons.Filled.Favorite,
-                        contentDescription = "Conservar",
+                        contentDescription = stringResource(R.string.keep),
                         modifier = Modifier.size(iconSize),
                     )
                 }
@@ -1263,13 +1268,13 @@ private fun BatchActionRow(
             OutlinedButton(onClick = onRestoreAll, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Restaurar lote")
+                Text(stringResource(R.string.restore_batch))
             }
         } else {
             FilledTonalButton(onClick = onKeepAll, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Conservar lote")
+                Text(stringResource(R.string.keep_batch))
             }
         }
         OutlinedButton(
@@ -1281,7 +1286,7 @@ private fun BatchActionRow(
         ) {
             Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Borrar lote")
+            Text(stringResource(R.string.trash_batch))
         }
     }
 }
@@ -1302,28 +1307,28 @@ private fun ActiveFilterSummary(summary: String, onClear: () -> Unit) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            "Filtros: $summary",
+            stringResource(R.string.filters_summary, summary),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
         TextButton(onClick = onClear, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-            Text("Quitar")
+            Text(stringResource(R.string.remove))
         }
     }
 }
 
 private val SORT_OPTIONS = listOf(
-    SortOrder.NEWEST to "Recientes",
-    SortOrder.OLDEST to "Antiguas",
-    SortOrder.LARGEST to "Grandes",
-    SortOrder.SMALLEST to "Pequeñas",
-    SortOrder.RANDOM to "Aleatorio",
+    SortOrder.NEWEST to R.string.sort_newest,
+    SortOrder.OLDEST to R.string.sort_oldest,
+    SortOrder.LARGEST to R.string.sort_largest,
+    SortOrder.SMALLEST to R.string.sort_smallest,
+    SortOrder.RANDOM to R.string.sort_random,
 )
 
-fun sortOrderLabel(order: SortOrder): String =
-    SORT_OPTIONS.firstOrNull { it.first == order }?.second ?: "Recientes"
+fun sortOrderLabel(order: SortOrder): Int =
+    SORT_OPTIONS.firstOrNull { it.first == order }?.second ?: R.string.sort_newest
 
 @Composable
 private fun FilterRow(
@@ -1346,6 +1351,8 @@ private fun FilterRow(
 ) {
     var showSizeDialog by remember { mutableStateOf(false) }
     var showFolderDialog by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    val shortMonths = remember(locale) { DateFormatSymbols.getInstance(locale).shortMonths }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         // Tipo
@@ -1356,17 +1363,17 @@ private fun FilterRow(
             FilterChip(
                 selected = filter.type == FilterType.ALL,
                 onClick = { onType(FilterType.ALL) },
-                label = { Text("Todo") },
+                label = { Text(stringResource(R.string.filter_all)) },
             )
             FilterChip(
                 selected = filter.type == FilterType.PHOTOS,
                 onClick = { onType(FilterType.PHOTOS) },
-                label = { Text("Fotos") },
+                label = { Text(stringResource(R.string.photos)) },
             )
             FilterChip(
                 selected = filter.type == FilterType.VIDEOS,
                 onClick = { onType(FilterType.VIDEOS) },
-                label = { Text("Vídeos") },
+                label = { Text(stringResource(R.string.videos)) },
             )
         }
 
@@ -1376,11 +1383,11 @@ private fun FilterRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for ((order, label) in SORT_OPTIONS) {
+            for ((order, labelRes) in SORT_OPTIONS) {
                 FilterChip(
                     selected = sortOrder == order,
                     onClick = { onSort(order) },
-                    label = { Text(label) },
+                    label = { Text(stringResource(labelRes)) },
                 )
             }
         }
@@ -1393,17 +1400,17 @@ private fun FilterRow(
             FilterChip(
                 selected = filter.minSizeBytes == 0L && filter.maxSizeBytes == null,
                 onClick = { onSizeRange(0L, null) },
-                label = { Text("Cualquier tamaño") },
+                label = { Text(stringResource(R.string.filter_any_size)) },
             )
             FilterChip(
                 selected = filter.minSizeBytes == SIZE_10_MB && filter.maxSizeBytes == null,
                 onClick = { onSizeRange(SIZE_10_MB, null) },
-                label = { Text("> 10 MB") },
+                label = { Text(stringResource(R.string.filter_size_10)) },
             )
             FilterChip(
                 selected = filter.minSizeBytes == SIZE_50_MB && filter.maxSizeBytes == null,
                 onClick = { onSizeRange(SIZE_50_MB, null) },
-                label = { Text("> 50 MB") },
+                label = { Text(stringResource(R.string.filter_size_50)) },
             )
             FilterChip(
                 selected = filter.isCustomSize,
@@ -1417,7 +1424,7 @@ private fun FilterRow(
                                 filter.maxSizeBytes?.let { "${it / mb} MB" }?.let { if (filter.minSizeBytes > 0) "– $it" else "≤ $it" },
                             ).joinToString("")
                         } else {
-                            "Personalizado…"
+                            stringResource(R.string.filter_size_custom)
                         }
                     )
                 },
@@ -1430,12 +1437,12 @@ private fun FilterRow(
             onValueChange = onQuery,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             singleLine = true,
-            placeholder = { Text("Buscar por nombre de archivo…", style = MaterialTheme.typography.bodySmall) },
+            placeholder = { Text(stringResource(R.string.filter_search_hint), style = MaterialTheme.typography.bodySmall) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (filter.query.isNotEmpty()) {
                     IconButton(onClick = { onQuery("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Limpiar búsqueda")
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
                     }
                 }
             },
@@ -1450,7 +1457,7 @@ private fun FilterRow(
                 selected = filter.folder != null,
                 onClick = { showFolderDialog = true },
                 label = {
-                    Text("Carpeta: " + (filter.folder?.let { it.substringAfterLast('/').ifBlank { it } } ?: "Todas"))
+                    Text(stringResource(R.string.filter_folder_label, filter.folder?.let { if (it == ROOT_FOLDER_KEY) stringResource(R.string.root_folder) else it.substringAfterLast('/').ifBlank { it } } ?: stringResource(R.string.filter_folder_all)))
                 },
             )
         }
@@ -1463,7 +1470,7 @@ private fun FilterRow(
                 FilterChip(
                     selected = filter.year == null,
                     onClick = { onYear(null) },
-                    label = { Text("Todos los años") },
+                    label = { Text(stringResource(R.string.filter_all_years)) },
                 )
                 for (y in availableYears) {
                     FilterChip(
@@ -1482,13 +1489,13 @@ private fun FilterRow(
                 FilterChip(
                     selected = filter.month == null,
                     onClick = { onMonth(null) },
-                    label = { Text("Todos los meses") },
+                    label = { Text(stringResource(R.string.filter_all_months)) },
                 )
                 for (m in availableMonths) {
                     FilterChip(
                         selected = filter.month == m,
                         onClick = { onMonth(m) },
-                        label = { Text(SHORT_MONTHS[m]) },
+                        label = { Text(shortMonths.getOrElse(m) { "" }) },
                     )
                 }
             }
@@ -1496,10 +1503,10 @@ private fun FilterRow(
 
         // Filtro por defecto
         if (defaultFilter != null && defaultFilter == filter) {
-            TextButton(onClick = onClearDefault) { Text("Quitar filtro por defecto") }
+            TextButton(onClick = onClearDefault) { Text(stringResource(R.string.default_filter_remove)) }
         } else {
             TextButton(onClick = onSaveDefault, enabled = filter.isActive) {
-                Text("Guardar como filtro por defecto")
+                Text(stringResource(R.string.default_filter_save))
             }
         }
     }
@@ -1509,13 +1516,13 @@ private fun FilterRow(
         var maxTxt by remember { mutableStateOf(filter.maxSizeBytes?.let { (it / (1024 * 1024)).toString() } ?: "") }
         AlertDialog(
             onDismissRequest = { showSizeDialog = false },
-            title = { Text("Tamaño personalizado (MB)") },
+            title = { Text(stringResource(R.string.size_dialog_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = minTxt,
                         onValueChange = { v -> minTxt = v.filter { it.isDigit() } },
-                        label = { Text("Mínimo") },
+                        label = { Text(stringResource(R.string.size_dialog_min)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
@@ -1523,7 +1530,7 @@ private fun FilterRow(
                     OutlinedTextField(
                         value = maxTxt,
                         onValueChange = { v -> maxTxt = v.filter { it.isDigit() } },
-                        label = { Text("Máximo (vacío = sin límite)") },
+                        label = { Text(stringResource(R.string.size_dialog_max)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
@@ -1541,10 +1548,10 @@ private fun FilterRow(
                         onSizeRange(minB, maxB)
                         showSizeDialog = false
                     },
-                ) { Text("Aplicar") }
+                ) { Text(stringResource(R.string.apply)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSizeDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showSizeDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -1552,11 +1559,11 @@ private fun FilterRow(
     if (showFolderDialog) {
         AlertDialog(
             onDismissRequest = { showFolderDialog = false },
-            title = { Text("Carpeta") },
+            title = { Text(stringResource(R.string.filter_folder_dialog_title)) },
             text = {
                 Column {
                     Text(
-                        "Todas las carpetas",
+                        stringResource(R.string.filter_all_folders),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onFolder(null); showFolderDialog = false }
@@ -1578,7 +1585,7 @@ private fun FilterRow(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showFolderDialog = false }) { Text("Cerrar") }
+                TextButton(onClick = { showFolderDialog = false }) { Text(stringResource(R.string.close)) }
             },
         )
     }
@@ -1587,9 +1594,9 @@ private fun FilterRow(
 @Composable
 private fun FilterEmptyState(onClear: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("No hay elementos con este filtro", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.filter_empty_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onClear) { Text("Quitar filtros") }
+        Button(onClick = onClear) { Text(stringResource(R.string.filter_clear)) }
     }
 }
 
@@ -1601,7 +1608,7 @@ private fun ScanningState(done: Int, total: Int, message: String, onCancel: () -
         Text(message, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (total > 0) "$done / $total" else "Preparando…",
+            if (total > 0) "$done / $total" else stringResource(R.string.preparing),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1612,16 +1619,16 @@ private fun ScanningState(done: Int, total: Int, message: String, onCancel: () -
             )
         }
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 
 @Composable
 private fun FinishedDeck(onOpenReview: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("¡Mazo terminado!", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.deck_finished), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onOpenReview) { Text("Revisar elementos para borrar") }
+        Button(onClick = onOpenReview) { Text(stringResource(R.string.review_items_to_delete)) }
     }
 }
 
@@ -1642,7 +1649,7 @@ internal fun InfoOverlay(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
         ) {
-            Text("Información", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.info), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
 
             val name = item.fileName.ifBlank { "—" }
@@ -1650,18 +1657,18 @@ internal fun InfoOverlay(
 
             SelectionContainer {
                 Column {
-                    InfoRow("Nombre", name)
-                    InfoRow("Carpeta", folder)
-                    InfoRow("Tamaño", formatBytes(item.sizeBytes))
-                    InfoRow("Fecha", formatDate(item.dateTaken))
+                    InfoRow(stringResource(R.string.info_name), name)
+                    InfoRow(stringResource(R.string.info_folder), folder)
+                    InfoRow(stringResource(R.string.info_size), formatBytes(item.sizeBytes))
+                    InfoRow(stringResource(R.string.info_date), formatDate(item.dateTaken))
                     if (item.width > 0 && item.height > 0) {
-                        InfoRow("Resolución", "${item.width} × ${item.height}")
+                        InfoRow(stringResource(R.string.info_resolution), "${item.width} × ${item.height}")
                     }
                     if (item.isVideo) {
-                        InfoRow("Duración", formatDuration(item.durationMs))
+                        InfoRow(stringResource(R.string.info_duration), formatDuration(item.durationMs))
                     }
                     if (duplicateCount != null && duplicateCount > 0) {
-                        InfoRow("Duplicados", duplicateCount.toString())
+                        InfoRow(stringResource(R.string.info_duplicates), duplicateCount.toString())
                     }
                 }
             }
@@ -1676,16 +1683,16 @@ internal fun InfoOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(onClick = onClose) { Text("Cerrar") }
+                    Button(onClick = onClose) { Text(stringResource(R.string.close)) }
                     OutlinedButton(onClick = { com.snapcull.app.ui.util.shareMedia(context, item) }) {
-                        Text("Compartir")
+                        Text(stringResource(R.string.share))
                     }
                 }
                 OutlinedButton(
                     onClick = { com.snapcull.app.ui.util.openInGallery(context, item) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Ver en galería")
+                    Text(stringResource(R.string.open_in_gallery))
                 }
             }
         }
@@ -1891,9 +1898,9 @@ private fun SwipeCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("No se puede reproducir este vídeo")
+                        Text(stringResource(R.string.video_error))
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = openExternal) { Text("Abrir en reproductor externo") }
+                        Button(onClick = openExternal) { Text(stringResource(R.string.video_open_external)) }
                         Spacer(Modifier.weight(1f))
                     }
                 } else {
@@ -1906,7 +1913,7 @@ private fun SwipeCard(
                     }
                     Icon(
                         imageVector = if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
-                        contentDescription = if (muted) "Activar audio" else "Silenciar",
+                        contentDescription = stringResource(if (muted) R.string.video_unmute else R.string.video_mute),
                         tint = Color.White,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -1914,7 +1921,7 @@ private fun SwipeCard(
                             .size(24.dp),
                     )
                     Text(
-                        "VÍDEO · ${formatDuration(item.durationMs)}",
+                        stringResource(R.string.video_label, formatDuration(item.durationMs)),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .padding(12.dp)
@@ -1944,7 +1951,7 @@ private fun SwipeCard(
 
             if (duplicateCount != null && duplicateCount > 0) {
                 Text(
-                    "$duplicateCount duplicadas",
+                    stringResource(R.string.dup_count, duplicateCount),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
@@ -1960,7 +1967,7 @@ private fun SwipeCard(
             val swipeRatio = if (widthPx > 0) (swipeX.value / widthPx).coerceIn(-1f, 1f) else 0f
             if (swipeRatio < -0.12f) {
                 Text(
-                    "BORRAR",
+                    stringResource(R.string.swipe_delete_overlay),
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(16.dp)
@@ -1971,7 +1978,7 @@ private fun SwipeCard(
             }
             if (swipeRatio > 0.12f) {
                 Text(
-                    "CONSERVAR",
+                    stringResource(R.string.swipe_keep_overlay),
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(16.dp)

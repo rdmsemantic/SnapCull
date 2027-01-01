@@ -35,6 +35,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.snapcull.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,10 +84,10 @@ fun FoldersScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Por carpeta") },
+                title = { Text(stringResource(R.string.deck_folders)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -95,7 +97,7 @@ fun FoldersScreen(
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 folders.isEmpty() -> Text(
-                    "No hay carpetas con contenido.",
+                    stringResource(R.string.empty_folders),
                     Modifier.align(Alignment.Center),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -148,7 +150,7 @@ private fun FolderCard(deck: Deck, onOpen: (String) -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${deck.subtitle} · ~ ${formatBytes(deck.totalBytes)}",
+                    stringResource(R.string.deck_subtitle_size, deck.subtitle, formatBytes(deck.totalBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -158,7 +160,7 @@ private fun FolderCard(deck: Deck, onOpen: (String) -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     )
                     Text(
-                        "${deck.reviewed} de ${deck.count} revisadas",
+                        stringResource(R.string.reviewed_of, deck.reviewed, deck.count),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),

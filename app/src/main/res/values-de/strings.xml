@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snap Cull</string>
+
+    <string name="back">Zurück</string>
+    <string name="close">Schließen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="apply">Übernehmen</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="share">Teilen</string>
+    <string name="open_in_gallery">In Galerie ansehen</string>
+    <string name="detail">Details</string>
+    <string name="send_to_trash">In Papierkorb verschieben</string>
+    <string name="keep">Behalten</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="review_trash_queue">Papierkorb-Warteschlange prüfen</string>
+    <string name="root_folder">(Stamm)</string>
+    <string name="photos">Fotos</string>
+    <string name="videos">Videos</string>
+    <string name="all">Alle</string>
+    <string name="clear_search">Suche löschen</string>
+    <string name="preparing">Wird vorbereitet…</string>
+    <string name="pending_suffix">" · %1$d ausstehend"</string>
+    <string name="reviewed_of">%1$d von %2$d geprüft</string>
+    <string name="deck_subtitle_size">%1$s · ~ %2$s</string>
+    <string name="dup_count">%1$d Duplikate</string>
+
+    <plurals name="elements_count">
+        <item quantity="one">%d Element</item>
+        <item quantity="other">%d Elemente</item>
+    </plurals>
+    <plurals name="photos_count">
+        <item quantity="one">%d Foto</item>
+        <item quantity="other">%d Fotos</item>
+    </plurals>
+    <plurals name="videos_count">
+        <item quantity="one">%d Video</item>
+        <item quantity="other">%d Videos</item>
+    </plurals>
+    <plurals name="months_count">
+        <item quantity="one">%d Monat</item>
+        <item quantity="other">%d Monate</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%d Ordner</item>
+        <item quantity="other">%d Ordner</item>
+    </plurals>
+    <plurals name="categories_count">
+        <item quantity="one">%d Kategorie</item>
+        <item quantity="other">%d Kategorien</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%d Erinnerung</item>
+        <item quantity="other">%d Erinnerungen</item>
+    </plurals>
+    <plurals name="groups_count">
+        <item quantity="one">%d Gruppe</item>
+        <item quantity="other">%d Gruppen</item>
+    </plurals>
+    <plurals name="deleted_files_count">
+        <item quantity="one">%d Datei gelöscht</item>
+        <item quantity="other">%d Dateien gelöscht</item>
+    </plurals>
+    <plurals name="decisions_count">
+        <item quantity="one">%d gespeicherte Entscheidung</item>
+        <item quantity="other">%d gespeicherte Entscheidungen</item>
+    </plurals>
+    <plurals name="analyzed_photos_count">
+        <item quantity="one">%d Foto analysiert</item>
+        <item quantity="other">%d Fotos analysiert</item>
+    </plurals>
+    <plurals name="excluded_folders_count">
+        <item quantity="one">%d Ordner von Duplikaten und Unschärfe ausgeschlossen</item>
+        <item quantity="other">%d Ordner von Duplikaten und Unschärfe ausgeschlossen</item>
+    </plurals>
+    <plurals name="review_delete_count">
+        <item quantity="one">%d Element löschen</item>
+        <item quantity="other">%d Elemente löschen</item>
+    </plurals>
+
+    <string name="deck_kept">Behalten</string>
+    <string name="deck_date">Nach Datum</string>
+    <string name="deck_folders">Nach Ordner</string>
+    <string name="deck_type">Nach Typ</string>
+    <string name="deck_heavy_videos">Große Videos</string>
+    <string name="deck_on_this_day">An diesem Tag</string>
+    <string name="deck_duplicates">Duplikate</string>
+    <string name="deck_dup_search">Doppelte Fotos suchen</string>
+    <string name="deck_dup_none">Keine doppelten Fotos</string>
+    <string name="deck_dup_summary">%1$d Fotos in %2$d Gruppen</string>
+    <string name="deck_blurry_none">Keine unscharfen Fotos</string>
+    <string name="deck_analyze">Analysieren</string>
+    <string name="date_range">" · %1$d–%2$d"</string>
+    <string name="cat_gif">Animationen (GIF)</string>
+    <string name="cat_stickers">Sticker</string>
+    <string name="cat_screenshots">Screenshots</string>
+    <string name="cat_memes">Wahrscheinliche Memes</string>
+    <string name="cat_downloads">Downloads / Weitergeleitete</string>
+    <string name="cat_blurry">Möglicherweise unscharf</string>
+
+    <string name="decks_tagline">Galerie aufräumen</string>
+    <string name="decks_tagline_sub">Wischen, um zu entscheiden, was bleibt und was gelöscht wird.</string>
+    <string name="stats_card_freed">Sie haben %1$s freigegeben</string>
+    <string name="partial_access_title">Teilweiser Galeriezugriff</string>
+    <string name="partial_access_body">Sie sehen nur die ausgewählten Fotos und Videos.</string>
+    <string name="partial_access_button">Mehr Zugriff erlauben</string>
+    <string name="no_media">Keine Medien in der Galerie.</string>
+    <string name="empty_dates">Keine datierten Fotos oder Videos.</string>
+    <string name="empty_types">Keine Kategorien mit Inhalt.</string>
+    <string name="empty_folders">Keine Ordner mit Inhalt.</string>
+
+    <string name="onboarding_body">Prüfen Sie Ihre Galerie wie eine Dating-App: nach rechts wischen zum Behalten, nach links zum Verschieben in den Papierkorb. Nichts wird ohne Ihre Bestätigung gelöscht.</string>
+    <string name="onboarding_warning">Zum Löschen wird der Android-Papierkorb verwendet. Wenn Sie Kopien in Google Fotos haben, bleibt die Cloud-Kopie möglicherweise separat erhalten.</string>
+    <string name="onboarding_grant">Galeriezugriff erlauben</string>
+
+    <string name="review_title">Löschen prüfen</string>
+    <string name="review_empty">Keine Elemente in der Löschwarteschlange.</string>
+    <string name="review_back">Zurück</string>
+    <string name="review_keep_all_summary">Die %1$d Elemente in der Warteschlange werden behalten.</string>
+    <string name="review_space">Freizugebender Speicher: %1$s</string>
+    <string name="review_delete_none">Keines löschen</string>
+    <string name="review_delete_of">%1$d von %2$d löschen</string>
+    <string name="selected">Ausgewählt</string>
+    <string name="not_selected">Nicht ausgewählt</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_data">Daten und Fortschritt</string>
+    <string name="settings_stats_row">Statistiken</string>
+    <string name="settings_stats_row_sub">Verlauf: geprüft, gelöscht und freigegebener Speicher</string>
+    <string name="settings_reset_review">Prüf-Fortschritt zurücksetzen</string>
+    <string name="settings_reset_review_sub">%1$s · alle Fotos erscheinen erneut</string>
+    <string name="settings_reset_duplicates">Duplikat-Analyse zurücksetzen</string>
+    <string name="settings_reset_duplicates_sub">%1$s · wird beim Öffnen von Duplikate neu gescannt</string>
+    <string name="settings_reset_blur">Unschärfe-Analyse zurücksetzen</string>
+    <string name="settings_reset_blur_sub">%1$s · wird beim Öffnen der Kategorie neu gescannt</string>
+    <string name="settings_reset_stats">Ersparnis-Statistiken zurücksetzen</string>
+    <string name="settings_reset_stats_sub">%1$s freigegeben · %2$s</string>
+    <string name="settings_reset_all">Alles zurücksetzen</string>
+    <string name="settings_reset_all_sub">Löscht Entscheidungen und alle Analysen (Duplikate und Unschärfe)</string>
+    <string name="settings_appearance">Darstellung</string>
+    <string name="settings_theme">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="settings_color">App-Farbe</string>
+    <string name="settings_language">Sprache</string>
+    <string name="lang_system">System</string>
+    <string name="lang_spanish">Español</string>
+    <string name="lang_english">English</string>
+    <string name="lang_french">Français</string>
+    <string name="lang_basque">Euskara</string>
+    <string name="lang_german">Deutsch</string>
+    <string name="palette_green">Grün</string>
+    <string name="palette_purple">Lila</string>
+    <string name="palette_orange">Orange</string>
+    <string name="palette_blue">Blau</string>
+    <string name="settings_swipe">Wischen</string>
+    <string name="settings_sensitivity">Wischempfindlichkeit</string>
+    <string name="level_low">Niedrig</string>
+    <string name="level_medium">Mittel</string>
+    <string name="level_high">Hoch</string>
+    <string name="settings_playback">Wiedergabe</string>
+    <string name="settings_pause_bg">Video im Hintergrund pausieren</string>
+    <string name="settings_pause_bg_sub">Videos werden beim Verlassen der App pausiert und bei Rückkehr fortgesetzt.</string>
+    <string name="settings_review">Prüfung</string>
+    <string name="settings_photos_per_screen">Fotos pro Bildschirm</string>
+    <string name="settings_per_page_swipe">1 (wischen)</string>
+    <string name="settings_mode_card">Kartenmodus: zum Entscheiden wischen.</string>
+    <string name="settings_mode_two">Zwei gestapelte Fotos (eins oben, eins unten) mit eigenen Buttons.</string>
+    <string name="settings_mode_grid">Rastermodus: %1$d Fotos gleichzeitig mit eigenen Buttons. Nur Fotos (Videos werden in Modus 1 geprüft).</string>
+    <string name="settings_analysis">Analyse</string>
+    <string name="settings_blur_sensitivity">Empfindlichkeit für unscharfe Fotos</string>
+    <string name="settings_excluded_folders">Ausgeschlossene Ordner</string>
+    <string name="settings_excluded_none">Keine · alle Ordner werden analysiert (Duplikate und Unschärfe)</string>
+    <string name="settings_exclude_decks">Auch von Stapeln und Prüfung ausschließen</string>
+    <string name="settings_exclude_decks_sub">Ausgeschlossene Ordner erscheinen weder in der Stapelliste noch bei der Prüfung.</string>
+    <string name="settings_stats">Statistiken</string>
+    <string name="settings_week_monday">Woche beginnt am Montag</string>
+    <string name="settings_week_monday_sub">Im Verlaufsdiagramm zeigt der Zeitraum Woche die Kalenderwoche (Montag bis Sonntag).</string>
+    <string name="settings_about">Über</string>
+    <string name="settings_version">Snap Cull %1$s</string>
+    <string name="settings_about_body">100 % lokale Galerienbereinigung: Ihre Fotos und Metadaten verlassen das Gerät nicht.</string>
+    <string name="settings_permissions">App-Berechtigungen</string>
+    <string name="settings_folders_empty">Keine Fotoordner.</string>
+    <string name="settings_folders_sub">Markierte Ordner werden nicht in Duplikate oder Möglicherweise unscharf analysiert.</string>
+    <string name="settings_clear_all">Alle entfernen</string>
+    <string name="dialog_reset_review_title">Prüf-Fortschritt zurücksetzen?</string>
+    <string name="dialog_reset_review_msg">Alle Fotos und Videos erscheinen erneut in den Stapeln. Die ausstehende Löschwarteschlange wird ebenfalls geleert. In Ihrer Galerie wird nichts gelöscht.</string>
+    <string name="dialog_reset_duplicates_title">Duplikat-Analyse zurücksetzen?</string>
+    <string name="dialog_reset_duplicates_msg">Gespeicherte Hashes werden gelöscht. Beim nächsten Öffnen von \"Duplikate\" wird die Galerie erneut analysiert.</string>
+    <string name="dialog_reset_blur_title">Unschärfe-Analyse zurücksetzen?</string>
+    <string name="dialog_reset_blur_msg">Die Schärfe-Ergebnisse werden gelöscht. Beim nächsten Öffnen von \"Möglicherweise unscharf\" wird erneut analysiert.</string>
+    <string name="dialog_reset_stats_title">Ersparnis-Statistiken zurücksetzen?</string>
+    <string name="dialog_reset_stats_msg">Freigegebener Speicher und gelöschte Dateien werden auf null gesetzt. Ihre Fotos bleiben unberührt.</string>
+    <string name="dialog_reset_all_title">Alles zurücksetzen?</string>
+    <string name="dialog_reset_all_msg">Prüf-Entscheidungen und alle Analysen (Duplikate und Unschärfe) werden gelöscht. In Ihrer Galerie wird nichts gelöscht.</string>
+
+    <string name="stats_title">Statistiken</string>
+    <string name="stats_period_week">Woche</string>
+    <string name="stats_period_month">Monat</string>
+    <string name="stats_period_year">Jahr</string>
+    <string name="stats_metric_reviewed">Geprüft</string>
+    <string name="stats_metric_deleted">Gelöscht</string>
+    <string name="stats_metric_space">Speicher (MB)</string>
+    <string name="stats_total_freed">Freigegeben</string>
+    <string name="stats_evolution">Verlauf</string>
+    <string name="stats_note">Geprüft zählt behaltene oder in den Papierkorb verschobene Fotos; Gelöschtes und freigegebener Speicher werden beim Bestätigen des Löschens erfasst.</string>
+    <string name="stats_empty">Keine Daten in diesem Zeitraum</string>
+    <string name="stats_max">Maximum: %1$s</string>
+    <string name="stats_mb_format">%.1f MB</string>
+
+    <string name="filters_title">Filter</string>
+    <string name="sort_label">Sortierung: %1$s</string>
+    <string name="sort_newest">Neueste</string>
+    <string name="sort_oldest">Älteste</string>
+    <string name="sort_largest">Größte</string>
+    <string name="sort_smallest">Kleinste</string>
+    <string name="sort_random">Zufällig</string>
+    <string name="show_filters">Filter anzeigen</string>
+    <string name="hide_filters">Filter ausblenden</string>
+    <string name="scanning_blur">Fotoschärfe wird analysiert…</string>
+    <string name="scanning_duplicates">Galerie wird nach doppelten Fotos durchsucht…</string>
+    <string name="undo">Rückgängig</string>
+    <string name="info">Informationen</string>
+    <string name="dup_mode_exact">Exakt</string>
+    <string name="dup_mode_similar">Ähnlich</string>
+    <string name="dup_exact_hint">Identische Fotos: das älteste behalten.</string>
+    <string name="dup_similar_hint">Serienaufnahmen und fast gleiche Fotos: das mit der höchsten Auflösung behalten.</string>
+    <string name="dup_group_title">Gruppe %1$d · %2$d %3$s%4$s</string>
+    <string name="dup_group_photo">Foto</string>
+    <string name="dup_group_photos">Fotos</string>
+    <string name="suggested_original">Vorgeschlagenes Original</string>
+    <string name="status_kept">Behalten</string>
+    <string name="status_queued">Im Papierkorb</string>
+    <string name="status_deleted">Gelöscht</string>
+    <string name="grid_no_photos">Keine Fotos mehr im Rastermodus zu prüfen</string>
+    <string name="grid_videos_hint">Videos werden im 1-Foto-Modus (wischen) geprüft.</string>
+    <string name="restore_batch">Stapel wiederherstellen</string>
+    <string name="keep_batch">Stapel behalten</string>
+    <string name="trash_batch">Stapel löschen</string>
+    <string name="filters_summary">Filter: %1$s</string>
+    <string name="remove">Entfernen</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_any_size">Beliebige Größe</string>
+    <string name="filter_size_10">> 10 MB</string>
+    <string name="filter_size_50">> 50 MB</string>
+    <string name="filter_size_custom">Benutzerdefiniert…</string>
+    <string name="filter_search_hint">Nach Dateiname suchen…</string>
+    <string name="filter_folder_label">Ordner: %1$s</string>
+    <string name="filter_folder_all">Alle</string>
+    <string name="filter_all_years">Alle Jahre</string>
+    <string name="filter_all_months">Alle Monate</string>
+    <string name="default_filter_remove">Standardfilter entfernen</string>
+    <string name="default_filter_save">Als Standardfilter speichern</string>
+    <string name="size_dialog_title">Benutzerdefinierte Größe (MB)</string>
+    <string name="size_dialog_min">Minimum</string>
+    <string name="size_dialog_max">Maximum (leer = kein Limit)</string>
+    <string name="filter_folder_dialog_title">Ordner</string>
+    <string name="filter_all_folders">Alle Ordner</string>
+    <string name="filter_empty_title">Keine Elemente mit diesem Filter</string>
+    <string name="filter_clear">Filter entfernen</string>
+    <string name="deck_finished">Stapel fertig!</string>
+    <string name="review_items_to_delete">Zu löschende Elemente prüfen</string>
+    <string name="info_name">Name</string>
+    <string name="info_folder">Ordner</string>
+    <string name="info_size">Größe</string>
+    <string name="info_date">Datum</string>
+    <string name="info_resolution">Auflösung</string>
+    <string name="info_duration">Dauer</string>
+    <string name="info_duplicates">Duplikate</string>
+    <string name="video_error">Dieses Video kann nicht abgespielt werden</string>
+    <string name="video_open_external">In externem Player öffnen</string>
+    <string name="video_unmute">Ton einschalten</string>
+    <string name="video_mute">Stummschalten</string>
+    <string name="video_label">VIDEO · %1$s</string>
+    <string name="close_preview">Vorschau schließen</string>
+    <string name="choose_app">Teilen</string>
+    <string name="size_range">%1$d–%2$d MB</string>
+    <string name="size_min">> %1$d MB</string>
+    <string name="size_max">&lt; %1$d MB</string>
+    <string name="size_upto">≤ %1$d MB</string>
+    <string name="size_to">– %1$d MB</string>
+    <string name="query_quoted">\"%1$s\"</string>
+
+    <string name="swipe_delete_overlay">LÖSCHEN</string>
+    <string name="swipe_keep_overlay">BEHALTEN</string>
+</resources>

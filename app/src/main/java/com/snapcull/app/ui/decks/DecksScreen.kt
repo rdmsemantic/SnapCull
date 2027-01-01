@@ -59,6 +59,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -148,7 +150,7 @@ fun DecksScreen(
                             modifier = Modifier.size(28.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Snap Cull")
+                        Text(stringResource(R.string.app_name))
                     }
                 },
                 actions = {
@@ -158,11 +160,11 @@ fun DecksScreen(
                                 if (trashCount > 0) Badge { Text("$trashCount") }
                             }
                         ) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Revisar cola de borrado")
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.review_trash_queue))
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                     }
                 },
             )
@@ -175,7 +177,7 @@ fun DecksScreen(
                 }
                 decks.isEmpty() -> {
                     Text(
-                        "No hay medios en la galería.",
+                        stringResource(R.string.no_media),
                         Modifier.align(Alignment.Center),
                         style = MaterialTheme.typography.bodyLarge,
                     )
@@ -188,9 +190,9 @@ fun DecksScreen(
                     ) {
                         item(key = "header") {
                             Column(Modifier.padding(bottom = 4.dp)) {
-                                Text("Limpia tu galería", style = MaterialTheme.typography.headlineSmall)
+                                Text(stringResource(R.string.decks_tagline), style = MaterialTheme.typography.headlineSmall)
                                 Text(
-                                    "Desliza para decidir qué conservar y qué borrar.",
+                                    stringResource(R.string.decks_tagline_sub),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -240,11 +242,11 @@ private fun StatsCard(stats: StatsEntity, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
-                    "Has liberado ${formatBytes(stats.freedBytes)}",
+                    stringResource(R.string.stats_card_freed, formatBytes(stats.freedBytes)),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    "${stats.deletedCount} archivos eliminados",
+                    pluralStringResource(R.plurals.deleted_files_count, stats.deletedCount, stats.deletedCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -257,14 +259,14 @@ private fun StatsCard(stats: StatsEntity, onClick: () -> Unit) {
 private fun PartialAccessBanner(onExpand: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Acceso parcial a la galería", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.partial_access_title), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Solo verás las fotos y vídeos que seleccionaste.",
+                stringResource(R.string.partial_access_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = onExpand, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Ampliar acceso")
+                Text(stringResource(R.string.partial_access_button))
             }
         }
     }
@@ -301,7 +303,7 @@ private fun DeckCard(deck: Deck, onOpen: (String) -> Unit) {
                 Text(deck.title, style = MaterialTheme.typography.titleLarge)
                 Text(
                     if (deck.totalBytes > 0) {
-                        "${deck.subtitle} · ~ ${formatBytes(deck.totalBytes)}"
+                        stringResource(R.string.deck_subtitle_size, deck.subtitle, formatBytes(deck.totalBytes))
                     } else {
                         deck.subtitle
                     },
@@ -316,7 +318,7 @@ private fun DeckCard(deck: Deck, onOpen: (String) -> Unit) {
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        "${deck.reviewed} de ${deck.count} revisadas",
+                        stringResource(R.string.reviewed_of, deck.reviewed, deck.count),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

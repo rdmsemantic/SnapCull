@@ -1,6 +1,8 @@
 package com.snapcull.app.domain
 
+import android.content.res.Resources
 import android.util.Base64
+import com.snapcull.app.R
 import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
@@ -12,6 +14,7 @@ import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.DuplicateGroup
 import com.snapcull.app.data.model.MediaItem
 import com.snapcull.app.data.model.MediaStatus
+import com.snapcull.app.data.model.ROOT_FOLDER_KEY
 import com.snapcull.app.data.model.YearMonths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,10 +52,20 @@ class DeckAggregator(
     private val repo: MediaStoreRepository,
     private val dao: MediaDao,
     private val settings: SettingsRepository,
+    private val resourcesProvider: () -> Resources,
 ) {
     private val detector = DuplicateDetector(repo)
     private val typeClassifier = TypeClassifier(repo)
     private val blurDetector = BlurDetector(repo)
+
+    private fun res(): Resources = resourcesProvider()
+    private fun elems(n: Int): String = res().getQuantityString(R.plurals.elements_count, n, n)
+    private fun photoCount(n: Int): String = res().getQuantityString(R.plurals.photos_count, n, n)
+    private fun videoCount(n: Int): String = res().getQuantityString(R.plurals.videos_count, n, n)
+    private fun monthCount(n: Int): String = res().getQuantityString(R.plurals.months_count, n, n)
+    private fun folderCount(n: Int): String = res().getQuantityString(R.plurals.folders_count, n, n)
+    private fun categoryCount(n: Int): String = res().getQuantityString(R.plurals.categories_count, n, n)
+    private fun memoryCount(n: Int): String = res().getQuantityString(R.plurals.memories_count, n, n)
 
     suspend fun getDecks(): List<Deck> = withContext(Dispatchers.IO) {
         val all = visibleItems()
@@ -60,6 +73,7 @@ class DeckAggregator(
         val decided = states.filterValues { it != MediaStatus.PENDING.name }.keys
         val now = Calendar.getInstance()
         val decks = mutableListOf<Deck>()
+        val r = res()
 
         fun reviewed(items: List<MediaItem>): Int = items.count { it.id in decided }
 
@@ -67,7 +81,7 @@ class DeckAggregator(
         if (all.isNotEmpty()) {
             decks.add(
                 Deck(
-                    "all", "Todos", "${all.size} elementos",
+                    "all", r.getString(R.string.all), elems(all.size),
                     DeckType.ALL, all.size, all.sumOf { it.sizeBytes },
                     reviewed = reviewed(all),
                 )
@@ -79,7 +93,7 @@ class DeckAggregator(
         if (kept.isNotEmpty()) {
             decks.add(
                 Deck(
-                    "kept", "Conservadas", "${kept.size} elementos",
+                    "kept", r.getString(R.string.deck_kept), elems(kept.size),
                     DeckType.KEPT, kept.size, kept.sumOf { it.sizeBytes },
                     reviewed = kept.size,
                 )
@@ -90,11 +104,11 @@ class DeckAggregator(
         val monthDecks = buildMonthDecks(all, decided)
         if (monthDecks.isNotEmpty()) {
             val years = monthDecks.map { parseMonthId(it.id).first }.distinct()
-            val range = if (years.size > 1) " · ${years.min()}–${years.max()}" else ""
+            val range = if (years.size > 1) r.getString(R.string.date_range, years.min(), years.max()) else ""
             decks.add(
                 Deck(
-                    DECK_DATE, "Por fecha",
-                    "${monthDecks.size} meses$range",
+                    DECK_DATE, r.getString(R.string.deck_date),
+                    monthCount(monthDecks.size) + range,
                     DeckType.DATE,
                     monthDecks.sumOf { it.count },
                     monthDecks.sumOf { it.totalBytes },
@@ -108,8 +122,8 @@ class DeckAggregator(
         if (folderDecks.isNotEmpty()) {
             decks.add(
                 Deck(
-                    DECK_FOLDERS, "Por carpeta",
-                    "${folderDecks.size} carpetas",
+                    DECK_FOLDERS, r.getString(R.string.deck_folders),
+                    folderCount(folderDecks.size),
                     DeckType.FOLDERS,
                     folderDecks.sumOf { it.count },
                     folderDecks.sumOf { it.totalBytes },
@@ -122,7 +136,7 @@ class DeckAggregator(
         val wa = all.filter { isWhatsApp(it) }
         if (wa.isNotEmpty()) {
             decks.add(
-                Deck("whatsapp", "WhatsApp", "${wa.size} elementos",
+                Deck("whatsapp", "WhatsApp", elems(wa.size),
                     DeckType.WHATSAPP, wa.size, wa.sumOf { it.sizeBytes },
                     reviewed = reviewed(wa))
             )
@@ -133,8 +147,8 @@ class DeckAggregator(
         if (typeDecks.isNotEmpty()) {
             decks.add(
                 Deck(
-                    DECK_TYPE, "Por tipo",
-                    "${typeDecks.size} categorías",
+                    DECK_TYPE, r.getString(R.string.deck_type),
+                    categoryCount(typeDecks.size),
                     DeckType.TYPE,
                     typeDecks.sumOf { it.count },
                     typeDecks.sumOf { it.totalBytes },
@@ -147,7 +161,7 @@ class DeckAggregator(
         val videos = all.filter { it.isVideo }.sortedByDescending { it.sizeBytes }
         if (videos.isNotEmpty()) {
             decks.add(
-                Deck("videos_heavy", "Vídeos pesados", "${videos.size} vídeos",
+                Deck("videos_heavy", r.getString(R.string.deck_heavy_videos), videoCount(videos.size),
                     DeckType.HEAVY_VIDEOS, videos.size, videos.sumOf { it.sizeBytes },
                     reviewed = reviewed(videos))
             )
@@ -161,7 +175,7 @@ class DeckAggregator(
         }
         if (day.isNotEmpty()) {
             decks.add(
-                Deck("on_this_day", "En este día", "${day.size} recuerdos",
+                Deck("on_this_day", r.getString(R.string.deck_on_this_day), memoryCount(day.size),
                     DeckType.ON_THIS_DAY, day.size, day.sumOf { it.sizeBytes },
                     reviewed = reviewed(day))
             )
@@ -179,14 +193,14 @@ class DeckAggregator(
         val groupCount = dupGroups.size
         val totalInGroups = dupGroups.sumOf { 1 + it.duplicateCount }
         val subtitle = when {
-            !analyzed -> "Buscar fotos duplicadas"
-            groupCount > 0 -> "$totalInGroups fotos en $groupCount grupos"
-            else -> "Sin fotos duplicadas"
+            !analyzed -> r.getString(R.string.deck_dup_search)
+            groupCount > 0 -> r.getString(R.string.deck_dup_summary, totalInGroups, groupCount)
+            else -> r.getString(R.string.deck_dup_none)
         }
         val allGroupMembers = dupGroups.flatMap { g -> listOf(g.original) + g.duplicates }
         decks.add(
             Deck(
-                "duplicates", "Duplicados", subtitle,
+                "duplicates", r.getString(R.string.deck_duplicates), subtitle,
                 DeckType.DUPLICATES, totalInGroups,
                 allGroupMembers.sumOf { it.sizeBytes },
                 reviewed = allGroupMembers.count { it.id in decided },
@@ -259,12 +273,13 @@ class DeckAggregator(
             DeckType.GIF, DeckType.STICKERS, DeckType.SCREENSHOTS,
             DeckType.MEMES, DeckType.DOWNLOADS,
         )
+        val r = res()
         val decks = order.mapNotNull { type ->
             val items = map[type] ?: return@mapNotNull null
             if (items.isEmpty()) return@mapNotNull null
             Deck(
                 CATEGORY_IDS.getValue(type), categoryTitle(type),
-                "${items.size} elementos", type, items.size, items.sumOf { it.sizeBytes },
+                elems(items.size), type, items.size, items.sumOf { it.sizeBytes },
                 reviewed = items.count { it.id in decided },
             )
         }.toMutableList()
@@ -277,7 +292,7 @@ class DeckAggregator(
             decks.add(
                 Deck(
                     CATEGORY_IDS.getValue(DeckType.BLURRY), categoryTitle(DeckType.BLURRY),
-                    if (blurry.isEmpty()) "Sin fotos borrosas" else "${blurry.size} elementos",
+                    if (blurry.isEmpty()) r.getString(R.string.deck_blurry_none) else elems(blurry.size),
                     DeckType.BLURRY, blurry.size, blurry.sumOf { it.sizeBytes },
                     reviewed = blurry.count { it.id in decided },
                 )
@@ -286,7 +301,7 @@ class DeckAggregator(
             decks.add(
                 Deck(
                     CATEGORY_IDS.getValue(DeckType.BLURRY), categoryTitle(DeckType.BLURRY),
-                    "Analizar", DeckType.BLURRY, 0, 0L,
+                    r.getString(R.string.deck_analyze), DeckType.BLURRY, 0, 0L,
                 )
             )
         }
@@ -337,7 +352,7 @@ class DeckAggregator(
             val items = all.filter { it.dateTaken > 0 && sameMonth(it.dateTaken, y, m) }
             if (items.isEmpty()) null
             else Deck(
-                id, monthTitle(m, y), "${items.size} elementos",
+                id, monthTitle(m, y), elems(items.size),
                 DeckType.MONTH, items.size, items.sumOf { it.sizeBytes },
             )
         } else if (id.startsWith("type_")) {
@@ -355,7 +370,7 @@ class DeckAggregator(
     }
 
     private fun folderKey(item: MediaItem): String =
-        item.relativePath.trimEnd('/').ifBlank { "(raíz)" }
+        item.relativePath.trimEnd('/').ifBlank { ROOT_FOLDER_KEY }
 
     private fun folderId(path: String): String {
         val encoded = Base64.encodeToString(
@@ -376,24 +391,28 @@ class DeckAggregator(
         }.getOrNull()
     }
 
-    private fun buildFolderDecks(all: List<MediaItem>, decided: Set<Long>): List<Deck> =
-        all.groupBy { folderKey(it) }
+    private fun buildFolderDecks(all: List<MediaItem>, decided: Set<Long>): List<Deck> {
+        val r = res()
+        return all.groupBy { folderKey(it) }
             .map { (path, items) ->
                 Deck(
-                    folderId(path), path, "${items.size} elementos",
+                    folderId(path),
+                    if (path == ROOT_FOLDER_KEY) r.getString(R.string.root_folder) else path,
+                    elems(items.size),
                     DeckType.FOLDER, items.size, items.sumOf { it.sizeBytes },
                     reviewed = items.count { it.id in decided },
                 )
             }
             .sortedByDescending { it.totalBytes }
+    }
 
     private fun categoryTitle(type: DeckType): String = when (type) {
-        DeckType.GIF -> "Animaciones (GIF)"
-        DeckType.STICKERS -> "Stickers"
-        DeckType.SCREENSHOTS -> "Capturas de pantalla"
-        DeckType.MEMES -> "Probables memes"
-        DeckType.DOWNLOADS -> "Descargas / reenviadas"
-        DeckType.BLURRY -> "Posiblemente borrosas"
+        DeckType.GIF -> res().getString(R.string.cat_gif)
+        DeckType.STICKERS -> res().getString(R.string.cat_stickers)
+        DeckType.SCREENSHOTS -> res().getString(R.string.cat_screenshots)
+        DeckType.MEMES -> res().getString(R.string.cat_memes)
+        DeckType.DOWNLOADS -> res().getString(R.string.cat_downloads)
+        DeckType.BLURRY -> res().getString(R.string.cat_blurry)
         else -> ""
     }
 
@@ -414,7 +433,7 @@ class DeckAggregator(
         return byMonth.map { (key, items) ->
             val (y, m) = parseMonthKey(key)
             val id = "month_${y}_${String.format(Locale.US, "%02d", m + 1)}"
-            Deck(id, monthTitle(m, y), "${items.size} elementos",
+            Deck(id, monthTitle(m, y), elems(items.size),
                 DeckType.MONTH, items.size, items.sumOf { it.sizeBytes },
                 reviewed = items.count { it.id in decided })
         }
@@ -648,7 +667,7 @@ class DeckAggregator(
 
     private fun monthTitle(month: Int, year: Int): String {
         val cal = Calendar.getInstance().apply { clear(); set(year, month, 1) }
-        val name = SimpleDateFormat("MMMM yyyy", Locale("es", "ES")).format(cal.time)
+        val name = SimpleDateFormat("MMMM yyyy", res().configuration.locales[0]).format(cal.time)
         return name.replaceFirstChar { it.uppercaseChar() }
     }
 

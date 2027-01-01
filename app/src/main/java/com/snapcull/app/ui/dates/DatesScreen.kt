@@ -35,6 +35,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.snapcull.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,10 +85,10 @@ fun DatesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Por fecha") },
+                title = { Text(stringResource(R.string.deck_date)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -96,7 +98,7 @@ fun DatesScreen(
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 groups.isEmpty() -> Text(
-                    "No hay fotos ni vídeos con fecha.",
+                    stringResource(R.string.empty_dates),
                     Modifier.align(Alignment.Center),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -155,7 +157,7 @@ private fun MonthCard(month: Deck, onOpen: (String) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(month.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${month.subtitle} · ~ ${formatBytes(month.totalBytes)}",
+                    stringResource(R.string.deck_subtitle_size, month.subtitle, formatBytes(month.totalBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -165,7 +167,7 @@ private fun MonthCard(month: Deck, onOpen: (String) -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     )
                     Text(
-                        "${month.reviewed} de ${month.count} revisadas",
+                        stringResource(R.string.reviewed_of, month.reviewed, month.count),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),

@@ -1,6 +1,7 @@
 package com.snapcull.app
 
 import android.app.Application
+import android.content.res.Resources
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -10,6 +11,7 @@ import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.TrashRepository
 import com.snapcull.app.data.db.SnapCullDatabase
 import com.snapcull.app.domain.DeckAggregator
+import com.snapcull.app.util.localizedResources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +25,16 @@ class SnapCullApplication : Application(), SingletonImageLoader.Factory {
     val mediaStore: MediaStoreRepository by lazy { MediaStoreRepository(this) }
     val trashRepository: TrashRepository by lazy { TrashRepository(this) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
-    val deckAggregator: DeckAggregator by lazy { DeckAggregator(mediaStore, database.mediaDao(), settings) }
+    val deckAggregator: DeckAggregator by lazy {
+        DeckAggregator(mediaStore, database.mediaDao(), settings) {
+            localizedResources(this, settings.appLanguage.value.tag)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        settings.applyAppLanguage()
+    }
 
     /**
      * Scope de aplicación para escrituras que NO deben cancelarse al salir de una pantalla

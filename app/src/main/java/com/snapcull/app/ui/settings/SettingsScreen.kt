@@ -54,7 +54,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.SnapCullApplication
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.snapcull.app.R
+import com.snapcull.app.data.AppLanguage
 import com.snapcull.app.data.AppPalette
+import com.snapcull.app.data.model.ROOT_FOLDER_KEY
 import com.snapcull.app.data.BlurSensitivity
 import com.snapcull.app.data.db.StatsEntity
 import com.snapcull.app.ui.theme.swatchColor
@@ -87,6 +93,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val appPalette: StateFlow<AppPalette> = settings.appPalette
+    val appLanguage: StateFlow<AppLanguage> = settings.appLanguage
     val swipeThreshold: StateFlow<Float> = settings.swipeThreshold
     val blurSensitivity: StateFlow<BlurSensitivity> = settings.blurSensitivity
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
@@ -105,7 +112,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             val items = runCatching { mediaStore.allItems() }.getOrDefault(emptyList())
             _folders.value = items
                 .filter { !it.isVideo }
-                .groupBy { it.relativePath.trimEnd('/').ifBlank { "(raíz)" } }
+                .groupBy { it.relativePath.trimEnd('/').ifBlank { ROOT_FOLDER_KEY } }
                 .map { (path, list) -> FolderEntry(path, list.size) }
                 .sortedByDescending { it.photos }
         }
@@ -171,6 +178,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
     fun setAppPalette(palette: AppPalette) = settings.setAppPalette(palette)
+    fun setAppLanguage(language: AppLanguage) = settings.setAppLanguage(language)
     fun setSwipeThreshold(value: Float) = settings.setSwipeThreshold(value)
     fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
     fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
@@ -191,6 +199,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val stats by vm.stats.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val appPalette by vm.appPalette.collectAsState()
+    val appLanguage by vm.appLanguage.collectAsState()
     val threshold by vm.swipeThreshold.collectAsState()
     val blurSensitivity by vm.blurSensitivity.collectAsState()
     val photosPerPage by vm.photosPerPage.collectAsState()
@@ -212,10 +221,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ajustes") },
+                title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -229,42 +238,42 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                 .padding(16.dp),
         ) {
             // ------------------------------------------------ Datos y progreso
-            SectionTitle("Datos y progreso")
+            SectionTitle(stringResource(R.string.settings_data))
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     SettingRow(
-                        title = "Estadísticas",
-                        subtitle = "Evolución de revisadas, eliminadas y espacio liberado",
+                        title = stringResource(R.string.settings_stats_row),
+                        subtitle = stringResource(R.string.settings_stats_row_sub),
                         onClick = onOpenStats,
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Reiniciar progreso de revisión",
-                        subtitle = "$stateCount decisiones guardadas · todas las fotos volverán a aparecer",
+                        title = stringResource(R.string.settings_reset_review),
+                        subtitle = stringResource(R.string.settings_reset_review_sub, pluralStringResource(R.plurals.decisions_count, stateCount, stateCount)),
                         onClick = { confirm = ResetConfirmation.REVIEW },
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Restablecer análisis de duplicados",
-                        subtitle = "$hashCount fotos analizadas · se re-escaneará al abrir Duplicados",
+                        title = stringResource(R.string.settings_reset_duplicates),
+                        subtitle = stringResource(R.string.settings_reset_duplicates_sub, pluralStringResource(R.plurals.analyzed_photos_count, hashCount, hashCount)),
                         onClick = { confirm = ResetConfirmation.DUPLICATES },
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Restablecer análisis de borrosas",
-                        subtitle = "$blurCount fotos analizadas · se re-escaneará al abrir la categoría",
+                        title = stringResource(R.string.settings_reset_blur),
+                        subtitle = stringResource(R.string.settings_reset_blur_sub, pluralStringResource(R.plurals.analyzed_photos_count, blurCount, blurCount)),
                         onClick = { confirm = ResetConfirmation.BLUR },
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Restablecer estadísticas de ahorro",
-                        subtitle = "${formatBytes(stats?.freedBytes ?: 0L)} liberados · ${stats?.deletedCount ?: 0} archivos eliminados",
+                        title = stringResource(R.string.settings_reset_stats),
+                        subtitle = stringResource(R.string.settings_reset_stats_sub, formatBytes(stats?.freedBytes ?: 0L), pluralStringResource(R.plurals.deleted_files_count, stats?.deletedCount ?: 0, stats?.deletedCount ?: 0)),
                         onClick = { confirm = ResetConfirmation.STATS },
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Restablecer todo",
-                        subtitle = "Borra decisiones y todos los análisis (duplicados y borrosas)",
+                        title = stringResource(R.string.settings_reset_all),
+                        subtitle = stringResource(R.string.settings_reset_all_sub),
                         onClick = { confirm = ResetConfirmation.ALL },
                     )
                 }
@@ -273,29 +282,29 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             // ------------------------------------------------------ Apariencia
-            SectionTitle("Apariencia")
-            Text("Tema", style = MaterialTheme.typography.bodyMedium)
+            SectionTitle(stringResource(R.string.settings_appearance))
+            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = themeMode == ThemeMode.SYSTEM,
                     onClick = { vm.setThemeMode(ThemeMode.SYSTEM) },
-                    label = { Text("Sistema") },
+                    label = { Text(stringResource(R.string.theme_system)) },
                 )
                 FilterChip(
                     selected = themeMode == ThemeMode.LIGHT,
                     onClick = { vm.setThemeMode(ThemeMode.LIGHT) },
-                    label = { Text("Claro") },
+                    label = { Text(stringResource(R.string.theme_light)) },
                 )
                 FilterChip(
                     selected = themeMode == ThemeMode.DARK,
                     onClick = { vm.setThemeMode(ThemeMode.DARK) },
-                    label = { Text("Oscuro") },
+                    label = { Text(stringResource(R.string.theme_dark)) },
                 )
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Color de la app", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_color), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 for (p in AppPalette.entries) {
@@ -326,7 +335,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            p.label,
+                            stringResource(
+                                when (p) {
+                                    AppPalette.VERDE -> R.string.palette_green
+                                    AppPalette.MORADO -> R.string.palette_purple
+                                    AppPalette.NARANJA -> R.string.palette_orange
+                                    AppPalette.AZUL -> R.string.palette_blue
+                                }
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -334,43 +350,59 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                 }
             }
 
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LanguageChip(AppLanguage.SYSTEM, appLanguage, R.string.lang_system, vm)
+                    LanguageChip(AppLanguage.SPANISH, appLanguage, R.string.lang_spanish, vm)
+                    LanguageChip(AppLanguage.ENGLISH, appLanguage, R.string.lang_english, vm)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LanguageChip(AppLanguage.FRENCH, appLanguage, R.string.lang_french, vm)
+                    LanguageChip(AppLanguage.BASQUE, appLanguage, R.string.lang_basque, vm)
+                    LanguageChip(AppLanguage.GERMAN, appLanguage, R.string.lang_german, vm)
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
 
             // ----------------------------------------------------------- Swipe
-            SectionTitle("Swipe")
-            Text("Sensibilidad del deslizamiento", style = MaterialTheme.typography.bodyMedium)
+            SectionTitle(stringResource(R.string.settings_swipe))
+            Text(stringResource(R.string.settings_sensitivity), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = threshold == SettingsRepository.THRESHOLD_LOW,
                     onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_LOW) },
-                    label = { Text("Baja") },
+                    label = { Text(stringResource(R.string.level_low)) },
                 )
                 FilterChip(
                     selected = threshold == SettingsRepository.THRESHOLD_MEDIUM,
                     onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_MEDIUM) },
-                    label = { Text("Media") },
+                    label = { Text(stringResource(R.string.level_medium)) },
                 )
                 FilterChip(
                     selected = threshold == SettingsRepository.THRESHOLD_HIGH,
                     onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_HIGH) },
-                    label = { Text("Alta") },
+                    label = { Text(stringResource(R.string.level_high)) },
                 )
             }
 
             Spacer(Modifier.height(24.dp))
 
             // ---------------------------------------------------- Reproducción
-            SectionTitle("Reproducción")
+            SectionTitle(stringResource(R.string.settings_playback))
             Card(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Pausar vídeo en segundo plano", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.settings_pause_bg), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Los vídeos se pausan al salir de la app y se reanudan al volver.",
+                            stringResource(R.string.settings_pause_bg_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -385,23 +417,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             // -------------------------------------------------------- Revisión
-            SectionTitle("Revisión")
-            Text("Fotos por pantalla", style = MaterialTheme.typography.bodyMedium)
+            SectionTitle(stringResource(R.string.settings_review))
+            Text(stringResource(R.string.settings_photos_per_screen), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (n in SettingsRepository.PHOTOS_PER_PAGE_OPTIONS) {
                     FilterChip(
                         selected = photosPerPage == n,
                         onClick = { vm.setPhotosPerPage(n) },
-                        label = { Text(if (n == 1) "1 (deslizar)" else "$n") },
+                        label = { Text(if (n == 1) stringResource(R.string.settings_per_page_swipe) else "$n") },
                     )
                 }
             }
             Text(
                 when (photosPerPage) {
-                    1 -> "Modo tarjeta: desliza para decidir."
-                    2 -> "Dos fotos apiladas (una arriba y otra abajo) con botones individuales."
-                    else -> "Modo rejilla: $photosPerPage fotos a la vez con botones individuales. Solo fotos (los vídeos se revisan en modo 1)."
+                    1 -> stringResource(R.string.settings_mode_card)
+                    2 -> stringResource(R.string.settings_mode_two)
+                    else -> stringResource(R.string.settings_mode_grid, photosPerPage)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -411,24 +443,24 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             // --------------------------------------------------------- Análisis
-            SectionTitle("Análisis")
-            Text("Sensibilidad de fotos borrosas", style = MaterialTheme.typography.bodyMedium)
+            SectionTitle(stringResource(R.string.settings_analysis))
+            Text(stringResource(R.string.settings_blur_sensitivity), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = blurSensitivity == BlurSensitivity.LOW,
                     onClick = { vm.setBlurSensitivity(BlurSensitivity.LOW) },
-                    label = { Text("Baja") },
+                    label = { Text(stringResource(R.string.level_low)) },
                 )
                 FilterChip(
                     selected = blurSensitivity == BlurSensitivity.MEDIUM,
                     onClick = { vm.setBlurSensitivity(BlurSensitivity.MEDIUM) },
-                    label = { Text("Media") },
+                    label = { Text(stringResource(R.string.level_medium)) },
                 )
                 FilterChip(
                     selected = blurSensitivity == BlurSensitivity.HIGH,
                     onClick = { vm.setBlurSensitivity(BlurSensitivity.HIGH) },
-                    label = { Text("Alta") },
+                    label = { Text(stringResource(R.string.level_high)) },
                 )
             }
 
@@ -436,11 +468,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     SettingRow(
-                        title = "Carpetas excluidas",
+                        title = stringResource(R.string.settings_excluded_folders),
                         subtitle = if (excludedFolders.isEmpty()) {
-                            "Ninguna · todas las carpetas se analizan (duplicados y borrosas)"
+                            stringResource(R.string.settings_excluded_none)
                         } else {
-                            "${excludedFolders.size} carpetas excluidas de duplicados y borrosas"
+                            pluralStringResource(R.plurals.excluded_folders_count, excludedFolders.size, excludedFolders.size)
                         },
                         onClick = { showFoldersDialog = true },
                     )
@@ -450,9 +482,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Excluir también de mazos y revisión", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_exclude_decks), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Las carpetas excluidas no aparecerán en la lista de mazos ni al revisar.",
+                                stringResource(R.string.settings_exclude_decks_sub),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -468,16 +500,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             // ---------------------------------------------------- Estadísticas
-            SectionTitle("Estadísticas")
+            SectionTitle(stringResource(R.string.settings_stats))
             Card(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("La semana empieza en lunes", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.settings_week_monday), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "En el gráfico de evolución, el periodo Semana muestra la semana natural (lunes a domingo).",
+                            stringResource(R.string.settings_week_monday_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -492,13 +524,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             // -------------------------------------------------------- Acerca de
-            SectionTitle("Acerca de")
+            SectionTitle(stringResource(R.string.settings_about))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Snap Cull $versionName", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_version, versionName), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Limpieza de galería 100% local: tus fotos y metadatos no salen del dispositivo.",
+                        stringResource(R.string.settings_about_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -512,7 +544,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                             runCatching { context.startActivity(intent) }
                         },
                     ) {
-                        Text("Permisos de la app")
+                        Text(stringResource(R.string.settings_permissions))
                     }
                 }
             }
@@ -524,14 +556,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     if (showFoldersDialog) {
         AlertDialog(
             onDismissRequest = { showFoldersDialog = false },
-            title = { Text("Carpetas excluidas") },
+            title = { Text(stringResource(R.string.settings_excluded_folders)) },
             text = {
                 if (folders.isEmpty()) {
-                    Text("No hay carpetas de fotos.")
+                    Text(stringResource(R.string.settings_folders_empty))
                 } else {
                     Column {
                         Text(
-                            "Las marcadas no se analizan en Duplicados ni en Posiblemente borrosas.",
+                            stringResource(R.string.settings_folders_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -551,11 +583,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                                     )
                                     Column(Modifier.padding(start = 4.dp)) {
                                         Text(
-                                            folder.path,
+                                            if (folder.path == ROOT_FOLDER_KEY) stringResource(R.string.root_folder) else folder.path,
                                             style = MaterialTheme.typography.bodyMedium,
                                         )
                                         Text(
-                                            "${folder.photos} fotos",
+                                            pluralStringResource(R.plurals.photos_count, folder.photos, folder.photos),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -567,11 +599,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showFoldersDialog = false }) { Text("Cerrar") }
+                TextButton(onClick = { showFoldersDialog = false }) { Text(stringResource(R.string.close)) }
             },
             dismissButton = {
                 if (excludedFolders.isNotEmpty()) {
-                    TextButton(onClick = { vm.clearExcludedFolders() }) { Text("Quitar todas") }
+                    TextButton(onClick = { vm.clearExcludedFolders() }) { Text(stringResource(R.string.settings_clear_all)) }
                 }
             },
         )
@@ -580,8 +612,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     confirm?.let { c ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(c.title) },
-            text = { Text(c.message) },
+            title = { Text(stringResource(c.titleRes)) },
+            text = { Text(stringResource(c.msgRes)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -594,37 +626,21 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                         }
                         confirm = null
                     },
-                ) { Text("Reiniciar") }
+                ) { Text(stringResource(R.string.reset)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirm = null }) { Text("Cancelar") }
+                TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
 }
 
-private enum class ResetConfirmation(val title: String, val message: String) {
-    REVIEW(
-        "¿Reiniciar progreso de revisión?",
-        "Todas las fotos y vídeos volverán a aparecer en los mazos. También se vaciará la cola de borrado pendiente. " +
-            "No se borra nada de tu galería.",
-    ),
-    DUPLICATES(
-        "¿Restablecer análisis de duplicados?",
-        "Se borrarán los hashes guardados. La próxima vez que abras \"Duplicados\" se volverá a analizar la galería.",
-    ),
-    BLUR(
-        "¿Restablecer análisis de borrosas?",
-        "Se borrarán los resultados de nitidez. La próxima vez que abras \"Posiblemente borrosas\" se volverá a analizar.",
-    ),
-    STATS(
-        "¿Restablecer estadísticas de ahorro?",
-        "Se pondrán a cero el espacio liberado y los archivos eliminados acumulados. No afecta a tus fotos.",
-    ),
-    ALL(
-        "¿Restablecer todo?",
-        "Se borrarán las decisiones de revisión y todos los análisis (duplicados y borrosas). No se borra nada de tu galería.",
-    ),
+private enum class ResetConfirmation(@StringRes val titleRes: Int, @StringRes val msgRes: Int) {
+    REVIEW(R.string.dialog_reset_review_title, R.string.dialog_reset_review_msg),
+    DUPLICATES(R.string.dialog_reset_duplicates_title, R.string.dialog_reset_duplicates_msg),
+    BLUR(R.string.dialog_reset_blur_title, R.string.dialog_reset_blur_msg),
+    STATS(R.string.dialog_reset_stats_title, R.string.dialog_reset_stats_msg),
+    ALL(R.string.dialog_reset_all_title, R.string.dialog_reset_all_msg),
 }
 
 @Composable
@@ -635,6 +651,20 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun LanguageChip(
+    language: AppLanguage,
+    current: AppLanguage,
+    @StringRes labelRes: Int,
+    vm: SettingsViewModel,
+) {
+    FilterChip(
+        selected = current == language,
+        onClick = { vm.setAppLanguage(language) },
+        label = { Text(stringResource(labelRes)) },
     )
 }
 

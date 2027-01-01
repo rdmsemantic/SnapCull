@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snap Cull</string>
+
+    <string name="back">Atzera</string>
+    <string name="close">Itxi</string>
+    <string name="cancel">Utzi</string>
+    <string name="apply">Aplikatu</string>
+    <string name="reset">Berrezarri</string>
+    <string name="share">Partekatu</string>
+    <string name="open_in_gallery">Ikusi galerian</string>
+    <string name="detail">Xehetasunak</string>
+    <string name="send_to_trash">Zakarrera bidali</string>
+    <string name="keep">Gorde</string>
+    <string name="restore">Berreskuratu</string>
+    <string name="review_trash_queue">Berrikusi zakar-ilara</string>
+    <string name="root_folder">(erroa)</string>
+    <string name="photos">Argazkiak</string>
+    <string name="videos">Bideoak</string>
+    <string name="all">Guztiak</string>
+    <string name="clear_search">Garbitu bilaketa</string>
+    <string name="preparing">Prestatzen…</string>
+    <string name="pending_suffix">" · %1$d zain"</string>
+    <string name="reviewed_of">%1$d / %2$d berrikusita</string>
+    <string name="deck_subtitle_size">%1$s · ~ %2$s</string>
+    <string name="dup_count">%1$d bikoiztu</string>
+
+    <plurals name="elements_count">
+        <item quantity="one">%d elementu</item>
+        <item quantity="other">%d elementu</item>
+    </plurals>
+    <plurals name="photos_count">
+        <item quantity="one">%d argazki</item>
+        <item quantity="other">%d argazki</item>
+    </plurals>
+    <plurals name="videos_count">
+        <item quantity="one">%d bideo</item>
+        <item quantity="other">%d bideo</item>
+    </plurals>
+    <plurals name="months_count">
+        <item quantity="one">%d hilabete</item>
+        <item quantity="other">%d hilabete</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%d karpeta</item>
+        <item quantity="other">%d karpeta</item>
+    </plurals>
+    <plurals name="categories_count">
+        <item quantity="one">%d kategoria</item>
+        <item quantity="other">%d kategoria</item>
+    </plurals>
+    <plurals name="memories_count">
+        <item quantity="one">%d oroitzapen</item>
+        <item quantity="other">%d oroitzapen</item>
+    </plurals>
+    <plurals name="groups_count">
+        <item quantity="one">%d talde</item>
+        <item quantity="other">%d talde</item>
+    </plurals>
+    <plurals name="deleted_files_count">
+        <item quantity="one">%d fitxategi ezabatuta</item>
+        <item quantity="other">%d fitxategi ezabatuta</item>
+    </plurals>
+    <plurals name="decisions_count">
+        <item quantity="one">%d erabaki gordeta</item>
+        <item quantity="other">%d erabaki gordeta</item>
+    </plurals>
+    <plurals name="analyzed_photos_count">
+        <item quantity="one">%d argazki aztertuta</item>
+        <item quantity="other">%d argazki aztertuta</item>
+    </plurals>
+    <plurals name="excluded_folders_count">
+        <item quantity="one">%d karpeta bikoiztuetatik eta lausotuetatik kanpo</item>
+        <item quantity="other">%d karpeta bikoiztuetatik eta lausotuetatik kanpo</item>
+    </plurals>
+    <plurals name="review_delete_count">
+        <item quantity="one">Ezabatu %d elementu</item>
+        <item quantity="other">Ezabatu %d elementu</item>
+    </plurals>
+
+    <string name="deck_kept">Gordetakoak</string>
+    <string name="deck_date">Dataren arabera</string>
+    <string name="deck_folders">Karpetaren arabera</string>
+    <string name="deck_type">Motaren arabera</string>
+    <string name="deck_heavy_videos">Bideo astunak</string>
+    <string name="deck_on_this_day">Egun honetan</string>
+    <string name="deck_duplicates">Bikoiztuak</string>
+    <string name="deck_dup_search">Bilatu argazki bikoiztuak</string>
+    <string name="deck_dup_none">Ez dago argazki bikoizturik</string>
+    <string name="deck_dup_summary">%1$d argazki %2$d taldetan</string>
+    <string name="deck_blurry_none">Ez dago argazki lausorik</string>
+    <string name="deck_analyze">Aztertu</string>
+    <string name="date_range">" · %1$d–%2$d"</string>
+    <string name="cat_gif">Animazioak (GIF)</string>
+    <string name="cat_stickers">Stickerrak</string>
+    <string name="cat_screenshots">Pantaila-argazkiak</string>
+    <string name="cat_memes">Ustezko memeak</string>
+    <string name="cat_downloads">Deskargak / birbidaliak</string>
+    <string name="cat_blurry">Baliteke lausoak</string>
+
+    <string name="decks_tagline">Garbitu zure galeria</string>
+    <string name="decks_tagline_sub">Irristatu zer gorde eta zer ezabatu erabakitzeko.</string>
+    <string name="stats_card_freed">%1$s askatu dituzu</string>
+    <string name="partial_access_title">Galeria-sarbide partziala</string>
+    <string name="partial_access_body">Hautatu dituzun argazki eta bideoak soilik ikusiko dituzu.</string>
+    <string name="partial_access_button">Baimendu sarbide gehiago</string>
+    <string name="no_media">Ez dago mediak galerian.</string>
+    <string name="empty_dates">Ez dago datadun argazki edo bideorik.</string>
+    <string name="empty_types">Ez dago edukirik duen kategoriarik.</string>
+    <string name="empty_folders">Ez dago edukirik duen karpetarik.</string>
+
+    <string name="onboarding_body">Berrikusi zure galeria hitzordu-aplikazio bat bezala: eskuinera irristatu gordetzeko eta ezkerrera zakarrera bidaltzeko. Ezer ez da ezabatzen zure berrespenik gabe.</string>
+    <string name="onboarding_warning">Ezabatzeko Android-en zakarra erabiltzen da. Google Photos-en kopiak badituzu, hodeiko kopia bereiz gorde daiteke.</string>
+    <string name="onboarding_grant">Eman sarbidea galeriari</string>
+
+    <string name="review_title">Berrikusi ezabaketa</string>
+    <string name="review_empty">Ez dago elementurik ezabatzeko ilaran.</string>
+    <string name="review_back">Itzuli</string>
+    <string name="review_keep_all_summary">Ilarako %1$d elementuak gordeko dira.</string>
+    <string name="review_space">Askatzeko lekua: %1$s</string>
+    <string name="review_delete_none">Ez ezabatu bat ere</string>
+    <string name="review_delete_of">Ezabatu %1$d / %2$d</string>
+    <string name="selected">Hautatuta</string>
+    <string name="not_selected">Ez hautatuta</string>
+
+    <string name="settings_title">Ezarpenak</string>
+    <string name="settings_data">Datuak eta aurrerapena</string>
+    <string name="settings_stats_row">Estatistikak</string>
+    <string name="settings_stats_row_sub">Berrikusitakoen, ezabatutakoen eta askatutako lekuaren bilakaera</string>
+    <string name="settings_reset_review">Berrezarri berrikuspen-aurrerapena</string>
+    <string name="settings_reset_review_sub">%1$s · argazki guztiak berriro agertuko dira</string>
+    <string name="settings_reset_duplicates">Berrezarri bikoiztuen analisia</string>
+    <string name="settings_reset_duplicates_sub">%1$s · berriro aztertuko da Bikoiztuak irekitzean</string>
+    <string name="settings_reset_blur">Berrezarri lausoen analisia</string>
+    <string name="settings_reset_blur_sub">%1$s · berriro aztertuko da kategoria irekitzean</string>
+    <string name="settings_reset_stats">Berrezarri aurrezki-estatistikak</string>
+    <string name="settings_reset_stats_sub">%1$s askatuta · %2$s</string>
+    <string name="settings_reset_all">Berrezarri dena</string>
+    <string name="settings_reset_all_sub">Erabakiak eta analisi guztiak ezabatzen ditu (bikoiztuak eta lausoak)</string>
+    <string name="settings_appearance">Itxura</string>
+    <string name="settings_theme">Gaia</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Argia</string>
+    <string name="theme_dark">Iluna</string>
+    <string name="settings_color">Aplikazioaren kolorea</string>
+    <string name="settings_language">Hizkuntza</string>
+    <string name="lang_system">Sistema</string>
+    <string name="lang_spanish">Español</string>
+    <string name="lang_english">English</string>
+    <string name="lang_french">Français</string>
+    <string name="lang_basque">Euskara</string>
+    <string name="lang_german">Deutsch</string>
+    <string name="palette_green">Berdea</string>
+    <string name="palette_purple">Morea</string>
+    <string name="palette_orange">Laranja</string>
+    <string name="palette_blue">Urdina</string>
+    <string name="settings_swipe">Irristatzea</string>
+    <string name="settings_sensitivity">Irristatzearen sentikortasuna</string>
+    <string name="level_low">Baxua</string>
+    <string name="level_medium">Ertaina</string>
+    <string name="level_high">Altua</string>
+    <string name="settings_playback">Erreprodukzioa</string>
+    <string name="settings_pause_bg">Pausatu bideoa bigarren planoan</string>
+    <string name="settings_pause_bg_sub">Bideoak pausatu egiten dira aplikaziotik irtetean eta berriro hasten itzultzean.</string>
+    <string name="settings_review">Berrikuspena</string>
+    <string name="settings_photos_per_screen">Argazkiak pantaila bakoitzeko</string>
+    <string name="settings_per_page_swipe">1 (irristatu)</string>
+    <string name="settings_mode_card">Txartel modua: irristatu erabakitzeko.</string>
+    <string name="settings_mode_two">Bi argazki pilatuta (bat goian, bat behean) botoi indibidualekin.</string>
+    <string name="settings_mode_grid">Sare modua: %1$d argazki aldi berean botoi indibidualekin. Argazkiak soilik (bideoak 1 moduan berrikusten dira).</string>
+    <string name="settings_analysis">Analisia</string>
+    <string name="settings_blur_sensitivity">Argazki lausoen sentikortasuna</string>
+    <string name="settings_excluded_folders">Baztertutako karpetak</string>
+    <string name="settings_excluded_none">Bat ere ez · karpeta guztiak aztertzen dira (bikoiztuak eta lausoak)</string>
+    <string name="settings_exclude_decks">Baztertu sortetatik eta berrikuspenetik ere</string>
+    <string name="settings_exclude_decks_sub">Baztertutako karpetak ez dira sorten zerrendan ez berrikusketan agertuko.</string>
+    <string name="settings_stats">Estatistikak</string>
+    <string name="settings_week_monday">Astea astelehenean hasten da</string>
+    <string name="settings_week_monday_sub">Bilakaera-grafikoan, Astea aldian egutegiko astea erakusten da (astelehenetik igandera).</string>
+    <string name="settings_about">Honi buruz</string>
+    <string name="settings_version">Snap Cull %1$s</string>
+    <string name="settings_about_body">Galeria-garbiketa %100 lokala: zure argazkiak eta metadatuak ez dira gailutik ateratzen.</string>
+    <string name="settings_permissions">Aplikazioaren baimenak</string>
+    <string name="settings_folders_empty">Ez dago argazki-karpetarik.</string>
+    <string name="settings_folders_sub">Markatutako karpetak ez dira aztertzen Bikoiztuak ez Baliteke lausoak ataletan.</string>
+    <string name="settings_clear_all">Kendu guztiak</string>
+    <string name="dialog_reset_review_title">Berrezarri berrikuspen-aurrerapena?</string>
+    <string name="dialog_reset_review_msg">Argazki eta bideo guztiak berriro agertuko dira sortetan. Zain dagoen ezabatzeko ilara ere hustuko da. Ez da ezer ezabatzen zure galeriatik.</string>
+    <string name="dialog_reset_duplicates_title">Berrezarri bikoiztuen analisia?</string>
+    <string name="dialog_reset_duplicates_msg">Gordetako hashak ezabatuko dira. Hurrengo aldian \"Bikoiztuak\" irekitzean, galeria berriro aztertuko da.</string>
+    <string name="dialog_reset_blur_title">Berrezarri lausoen analisia?</string>
+    <string name="dialog_reset_blur_msg">Zorroztasun-emaitzak ezabatuko dira. Hurrengo aldian \"Baliteke lausoak\" irekitzean, berriro aztertuko da.</string>
+    <string name="dialog_reset_stats_title">Berrezarri aurrezki-estatistikak?</string>
+    <string name="dialog_reset_stats_msg">Askatutako lekua eta ezabatutako fitxategiak zerora jarriko dira. Ez die zure argazkiei eragiten.</string>
+    <string name="dialog_reset_all_title">Berrezarri dena?</string>
+    <string name="dialog_reset_all_msg">Berrikuspen-erabakiak eta analisi guztiak (bikoiztuak eta lausoak) ezabatuko dira. Ez da ezer ezabatzen zure galeriatik.</string>
+
+    <string name="stats_title">Estatistikak</string>
+    <string name="stats_period_week">Astea</string>
+    <string name="stats_period_month">Hilabetea</string>
+    <string name="stats_period_year">Urtea</string>
+    <string name="stats_metric_reviewed">Berrikusita</string>
+    <string name="stats_metric_deleted">Ezabatuta</string>
+    <string name="stats_metric_space">Lekua (MB)</string>
+    <string name="stats_total_freed">Askatuta</string>
+    <string name="stats_evolution">Bilakaera</string>
+    <string name="stats_note">Berrikusitakoek gordetako edo zakarrera bidalitako argazkiak zenbatzen dituzte; ezabatutakoak eta askatutako lekua ezabaketa baieztatzean erregistratzen dira.</string>
+    <string name="stats_empty">Ez dago daturik aldi honetan</string>
+    <string name="stats_max">Gehienez: %1$s</string>
+    <string name="stats_mb_format">%.1f MB</string>
+
+    <string name="filters_title">Iragazkiak</string>
+    <string name="sort_label">Ordena: %1$s</string>
+    <string name="sort_newest">Berrienak</string>
+    <string name="sort_oldest">Zaharrenak</string>
+    <string name="sort_largest">Handienak</string>
+    <string name="sort_smallest">Txikienak</string>
+    <string name="sort_random">Ausaz</string>
+    <string name="show_filters">Erakutsi iragazkiak</string>
+    <string name="hide_filters">Ezkutatu iragazkiak</string>
+    <string name="scanning_blur">Argazkien zorroztasuna aztertzen…</string>
+    <string name="scanning_duplicates">Galeria aztertzen argazki bikoiztuak bilatzen…</string>
+    <string name="undo">Desegin</string>
+    <string name="info">Informazioa</string>
+    <string name="dup_mode_exact">Zehatzak</string>
+    <string name="dup_mode_similar">Antzekoak</string>
+    <string name="dup_exact_hint">Argazki berdinak: gorde zaharrena.</string>
+    <string name="dup_similar_hint">Segidak eta ia berdinak diren argazkiak: gorde bereizmen handiena duena.</string>
+    <string name="dup_group_title">%1$d. taldea · %2$d %3$s%4$s</string>
+    <string name="dup_group_photo">argazki</string>
+    <string name="dup_group_photos">argazki</string>
+    <string name="suggested_original">Proposatutako originala</string>
+    <string name="status_kept">Gordeta</string>
+    <string name="status_queued">Zakarrera bidaltzeko ilaran</string>
+    <string name="status_deleted">Ezabatuta</string>
+    <string name="grid_no_photos">Ez dago argazkirik berrikusteko sare moduan</string>
+    <string name="grid_videos_hint">Bideoak 1 argazkiko moduan berrikusten dira (irristatu).</string>
+    <string name="restore_batch">Berreskuratu sorta</string>
+    <string name="keep_batch">Gorde sorta</string>
+    <string name="trash_batch">Ezabatu sorta</string>
+    <string name="filters_summary">Iragazkiak: %1$s</string>
+    <string name="remove">Kendu</string>
+    <string name="filter_all">Guztiak</string>
+    <string name="filter_any_size">Edozein tamaina</string>
+    <string name="filter_size_10">> 10 MB</string>
+    <string name="filter_size_50">> 50 MB</string>
+    <string name="filter_size_custom">Pertsonalizatua…</string>
+    <string name="filter_search_hint">Bilatu fitxategi-izenaren arabera…</string>
+    <string name="filter_folder_label">Karpeta: %1$s</string>
+    <string name="filter_folder_all">Guztiak</string>
+    <string name="filter_all_years">Urte guztiak</string>
+    <string name="filter_all_months">Hilabete guztiak</string>
+    <string name="default_filter_remove">Kendu iragazki lehenetsia</string>
+    <string name="default_filter_save">Gorde iragazki lehenetsi gisa</string>
+    <string name="size_dialog_title">Tamainu pertsonalizatua (MB)</string>
+    <string name="size_dialog_min">Gutxienekoa</string>
+    <string name="size_dialog_max">Gehienekoa (hutsik = mugarik gabe)</string>
+    <string name="filter_folder_dialog_title">Karpeta</string>
+    <string name="filter_all_folders">Karpeta guztiak</string>
+    <string name="filter_empty_title">Ez dago elementurik iragazki honekin</string>
+    <string name="filter_clear">Kendu iragazkiak</string>
+    <string name="deck_finished">Sorta amaituta!</string>
+    <string name="review_items_to_delete">Berrikusi ezabatzeko elementuak</string>
+    <string name="info_name">Izena</string>
+    <string name="info_folder">Karpeta</string>
+    <string name="info_size">Tamaina</string>
+    <string name="info_date">Data</string>
+    <string name="info_resolution">Bereizmena</string>
+    <string name="info_duration">Iraupena</string>
+    <string name="info_duplicates">Bikoiztuak</string>
+    <string name="video_error">Ezin da bideo hau erreproduzitu</string>
+    <string name="video_open_external">Ireki kanpoko erreproduzigailuan</string>
+    <string name="video_unmute">Gaitu audioa</string>
+    <string name="video_mute">Mututu</string>
+    <string name="video_label">BIDEOA · %1$s</string>
+    <string name="close_preview">Itxi ikuspegia</string>
+    <string name="choose_app">Partekatu</string>
+    <string name="size_range">%1$d–%2$d MB</string>
+    <string name="size_min">> %1$d MB</string>
+    <string name="size_max">&lt; %1$d MB</string>
+    <string name="size_upto">≤ %1$d MB</string>
+    <string name="size_to">– %1$d MB</string>
+    <string name="query_quoted">\"%1$s\"</string>
+
+    <string name="swipe_delete_overlay">EZABATU</string>
+    <string name="swipe_keep_overlay">GORDE</string>
+</resources>

@@ -43,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.snapcull.app.R
 import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.db.DailyStatsEntity
 import com.snapcull.app.util.formatBytes
@@ -51,10 +55,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.text.DateFormatSymbols
 import java.time.temporal.TemporalAdjusters
 
-enum class StatsPeriod(val label: String) { WEEK("Semana"), MONTH("Mes"), YEAR("Año") }
-enum class StatsMetric(val label: String) { REVIEWED("Revisadas"), DELETED("Eliminadas"), SPACE("Espacio (MB)") }
+enum class StatsPeriod(@StringRes val labelRes: Int) { WEEK(R.string.stats_period_week), MONTH(R.string.stats_period_month), YEAR(R.string.stats_period_year) }
+enum class StatsMetric(@StringRes val labelRes: Int) { REVIEWED(R.string.stats_metric_reviewed), DELETED(R.string.stats_metric_deleted), SPACE(R.string.stats_metric_space) }
 
 class StatsViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = getApplication<SnapCullApplication>().database.mediaDao()
@@ -89,11 +94,6 @@ class StatsViewModel(app: Application) : AndroidViewModel(app) {
 
 private data class Bucket(val label: String, val value: Float, val showLabel: Boolean)
 
-private val SHORT_MONTHS_ES = arrayOf(
-    "ene", "feb", "mar", "abr", "may", "jun",
-    "jul", "ago", "sep", "oct", "nov", "dic",
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(onBack: () -> Unit) {
@@ -105,18 +105,20 @@ fun StatsScreen(onBack: () -> Unit) {
     var metric by remember { mutableStateOf(StatsMetric.REVIEWED) }
     val weekStartsOnMonday by (LocalContext.current.applicationContext as SnapCullApplication)
         .settings.weekStartsOnMonday.collectAsState()
+    val locale = LocalConfiguration.current.locales[0]
+    val shortMonths = remember(locale) { DateFormatSymbols.getInstance(locale).shortMonths }
 
-    val buckets = remember(period, metric, state.daily, weekStartsOnMonday) {
-        buildBuckets(state.daily, period, metric, weekStartsOnMonday)
+    val buckets = remember(period, metric, state.daily, weekStartsOnMonday, shortMonths) {
+        buildBuckets(state.daily, period, metric, weekStartsOnMonday, shortMonths)
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Estadísticas") },
+                title = { Text(stringResource(R.string.stats_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -139,21 +141,21 @@ fun StatsScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TotalCard("Liberado", formatBytes(state.freedBytes), Modifier.weight(1f))
-                    TotalCard("Eliminadas", "${state.deletedCount}", Modifier.weight(1f))
-                    TotalCard("Revisadas", "${state.reviewedCount}", Modifier.weight(1f))
+                    TotalCard(stringResource(R.string.stats_total_freed), formatBytes(state.freedBytes), Modifier.weight(1f))
+                    TotalCard(stringResource(R.string.stats_metric_deleted), "${state.deletedCount}", Modifier.weight(1f))
+                    TotalCard(stringResource(R.string.stats_metric_reviewed), "${state.reviewedCount}", Modifier.weight(1f))
                 }
 
                 Spacer(Modifier.height(20.dp))
 
-                Text("Evolución", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.stats_evolution), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (p in StatsPeriod.entries) {
                         FilterChip(
                             selected = period == p,
                             onClick = { period = p },
-                            label = { Text(p.label) },
+                            label = { Text(stringResource(p.labelRes)) },
                         )
                     }
                 }
@@ -163,7 +165,7 @@ fun StatsScreen(onBack: () -> Unit) {
                         FilterChip(
                             selected = metric == m,
                             onClick = { metric = m },
-                            label = { Text(m.label) },
+                            label = { Text(stringResource(m.labelRes)) },
                         )
                     }
                 }
@@ -177,7 +179,7 @@ fun StatsScreen(onBack: () -> Unit) {
 
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "Las revisadas cuentan fotos conservadas o enviadas a la papelera; las eliminadas y el espacio liberado se registran al confirmar el borrado.",
+                    stringResource(R.string.stats_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -208,6 +210,7 @@ private fun buildBuckets(
     period: StatsPeriod,
     metric: StatsMetric,
     weekStartsOnMonday: Boolean,
+    shortMonths: Array<String>,
 ): List<Bucket> {
     val byDay = daily.associateBy { it.day }
     val today = LocalDate.now()
@@ -251,7 +254,7 @@ private fun buildBuckets(
                     }
                 }
                 .toFloat()
-            Bucket(SHORT_MONTHS_ES[m - 1], sum, true)
+            Bucket(shortMonths.getOrElse(m - 1) { "" }, sum, true)
         }
     }
 }
@@ -267,7 +270,7 @@ private fun BarChart(buckets: List<Bucket>, metric: StatsMetric) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "Sin datos en este periodo",
+                stringResource(R.string.stats_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -276,11 +279,11 @@ private fun BarChart(buckets: List<Bucket>, metric: StatsMetric) {
     }
 
     val maxLabel = when (metric) {
-        StatsMetric.SPACE -> String.format(java.util.Locale.US, "%.1f MB", maxValue)
+        StatsMetric.SPACE -> stringResource(R.string.stats_mb_format, maxValue)
         else -> maxValue.toInt().toString()
     }
     Text(
-        "Máximo: $maxLabel",
+        stringResource(R.string.stats_max, maxLabel),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
