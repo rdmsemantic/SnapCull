@@ -24,10 +24,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gif
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material.icons.filled.Delete
@@ -66,6 +68,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.R
 import com.snapcull.app.SnapCullApplication
+import com.snapcull.app.data.db.StatsEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
 import com.snapcull.app.data.model.MediaStatus
@@ -89,12 +92,16 @@ class DecksViewModel(app: Application) : AndroidViewModel(app) {
     private val _trashCount = MutableStateFlow(0)
     val trashCount: StateFlow<Int> = _trashCount
 
+    private val _stats = MutableStateFlow<StatsEntity?>(null)
+    val stats: StateFlow<StatsEntity?> = _stats
+
     fun refresh() {
         viewModelScope.launch {
             _loading.value = true
             runCatching { aggregator.pruneOrphans() }
             _decks.value = aggregator.getDecks()
             _trashCount.value = dao.byStatus(MediaStatus.TRASH_QUEUED.name).size
+            _stats.value = runCatching { dao.stats() }.getOrNull()
             _loading.value = false
         }
     }
@@ -111,6 +118,7 @@ fun DecksScreen(
     val decks by vm.decks.collectAsState()
     val loading by vm.loading.collectAsState()
     val trashCount by vm.trashCount.collectAsState()
+    val stats by vm.stats.collectAsState()
 
     val context = LocalContext.current
     var partial by remember { mutableStateOf(MediaPermissions.hasPartialAccess(context)) }
@@ -195,11 +203,45 @@ fun DecksScreen(
                                 )
                             }
                         }
+                        val saved = stats
+                        if (saved != null && saved.freedBytes > 0) {
+                            item(key = "stats") {
+                                StatsCard(saved)
+                            }
+                        }
                         items(decks, key = { it.id }) { deck ->
                             DeckCard(deck, onOpenDeck)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsCard(stats: StatsEntity) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.CleaningServices,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    "Has liberado ${formatBytes(stats.freedBytes)}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    "${stats.deletedCount} archivos eliminados",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -260,7 +302,7 @@ private fun DeckCard(deck: Deck, onOpen: (String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (deck.count > 0 && deck.reviewed > 0) {
+                if (deck.count > 0 && deck.reviewed > 0 && deck.type != DeckType.KEPT) {
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { (deck.reviewed.toFloat() / deck.count).coerceIn(0f, 1f) },
@@ -293,4 +335,5 @@ private fun deckIcon(type: DeckType): ImageVector = when (type) {
     DeckType.MEMES -> Icons.Filled.EmojiEmotions
     DeckType.DOWNLOADS -> Icons.Filled.Download
     DeckType.BLURRY -> Icons.Filled.BlurOn
+    DeckType.KEPT -> Icons.Filled.Favorite
 }

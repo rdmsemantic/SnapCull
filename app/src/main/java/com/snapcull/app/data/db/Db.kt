@@ -49,6 +49,14 @@ data class MediaBlurEntity(
     val score: Float,
 )
 
+/** Estadísticas acumuladas de limpieza (fila única, id = 1). */
+@Entity(tableName = "media_stats")
+data class StatsEntity(
+    @PrimaryKey val id: Int = 1,
+    val freedBytes: Long = 0L,
+    val deletedCount: Int = 0,
+)
+
 @Dao
 interface MediaDao {
     @Query("SELECT * FROM media_state WHERE mediaId = :id")
@@ -104,6 +112,15 @@ interface MediaDao {
 
     @Query("DELETE FROM media_blur WHERE mediaId IN (:ids)")
     suspend fun deleteBlur(ids: List<Long>)
+
+    @Query("SELECT * FROM media_stats WHERE id = 1")
+    suspend fun stats(): StatsEntity?
+
+    @Upsert
+    suspend fun upsertStats(stats: StatsEntity)
+
+    @Query("DELETE FROM media_stats")
+    suspend fun clearStats()
 }
 
 fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
@@ -114,8 +131,8 @@ fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
 )
 
 @Database(
-    entities = [MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class],
-    version = 3,
+    entities = [MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class, StatsEntity::class],
+    version = 4,
     exportSchema = false,
 )
 abstract class SnapCullDatabase : RoomDatabase() {
@@ -152,13 +169,25 @@ abstract class SnapCullDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_stats` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`freedBytes` INTEGER NOT NULL, " +
+                        "`deletedCount` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun get(context: Context): SnapCullDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SnapCullDatabase::class.java,
                     "snapcull.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }

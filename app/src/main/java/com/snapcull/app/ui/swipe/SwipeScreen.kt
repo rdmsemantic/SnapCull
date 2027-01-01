@@ -39,22 +39,26 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -217,7 +221,18 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val _availableMonths = MutableStateFlow<List<Int>>(emptyList())
     val availableMonths: StateFlow<List<Int>> = _availableMonths
 
-    private val undoStack = ArrayDeque<Pair<SwipeItem, MediaStatus>>()
+    /**
+     * Entrada de deshacer. Puede abarcar un ítem o un lote (decisión en bloque).
+     * [status] es el estado aplicado; [revertStatus] al que se vuelve al deshacer
+     * (PENDING para decisiones normales, KEEP si se restauró desde "Conservadas").
+     */
+    private data class UndoEntry(
+        val items: List<SwipeItem>,
+        val status: MediaStatus,
+        val revertStatus: MediaStatus = MediaStatus.PENDING,
+    )
+
+    private val undoStack = ArrayDeque<UndoEntry>()
     private var allPending: List<SwipeItem> = emptyList()
     private val decidedIds = mutableSetOf<Long>()
     private var loadedDeckId: String? = null
@@ -339,6 +354,12 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }.map { SwipeItem.Single(it) }
                 }
+                DeckType.KEPT -> {
+                    // Las conservadas ya están "decididas": aquí se muestran todas
+                    // para poder restaurarlas a pendientes o enviarlas a la papelera.
+                    val all = d.let { aggregator.itemsFor(it) }
+                    all.map { SwipeItem.Single(it) }
+                }
                 else -> {
                     val all = d?.let { aggregator.itemsFor(it) } ?: emptyList()
                     all.filter { m ->
@@ -375,11 +396,33 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Decide un ítem concreto (botones por tarjeta en modo rejilla). */
     fun decisionFor(item: SwipeItem, status: MediaStatus) {
-        if (item.displayItem.id in decidedIds) return
-        undoStack.addLast(item to status)
+        val targets = if (item.displayItem.id in decidedIds) emptyList() else listOf(item)
+        runBatch(targets, status, MediaStatus.PENDING)
+    }
+
+    /** Decide varias fotos a la vez (botones de lote en rejilla); una sola entrada de Undo. */
+    fun decideBatch(items: List<SwipeItem>, status: MediaStatus) {
+        runBatch(items.filter { it.displayItem.id !in decidedIds }, status, MediaStatus.PENDING)
+    }
+
+    /** Restaura una foto conservada: vuelve a estado pendiente (sale de "Conservadas"). */
+    fun restore(item: SwipeItem) {
+        restoreBatch(listOf(item))
+    }
+
+    /** Restaura un lote de fotos conservadas. */
+    fun restoreBatch(items: List<SwipeItem>) {
+        runBatch(items.filter { it.displayItem.id !in decidedIds }, MediaStatus.PENDING, MediaStatus.KEEP)
+    }
+
+    private fun runBatch(targets: List<SwipeItem>, status: MediaStatus, revertStatus: MediaStatus) {
+        if (targets.isEmpty()) return
+        undoStack.addLast(UndoEntry(targets, status, revertStatus))
         if (undoStack.size > 10) undoStack.removeFirst()
-        decidedIds.add(item.displayItem.id)
-        applyDecision(item, status)
+        for (item in targets) {
+            decidedIds.add(item.displayItem.id)
+            applyDecision(item, status)
+        }
         rebuildFiltered()
         _canUndo.value = true
     }
@@ -390,8 +433,10 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
             _canUndo.value = false
             return
         }
-        revertDecision(last.first, last.second)
-        decidedIds.remove(last.first.displayItem.id)
+        for (item in last.items) {
+            revertDecision(item, last.revertStatus)
+            decidedIds.remove(item.displayItem.id)
+        }
         rebuildFiltered()
         _canUndo.value = undoStack.isNotEmpty()
     }
@@ -410,9 +455,9 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun revertDecision(item: SwipeItem, status: MediaStatus) {
+    private fun revertDecision(item: SwipeItem, revertStatus: MediaStatus) {
         when (item) {
-            is SwipeItem.Single -> persist(item.item, MediaStatus.PENDING)
+            is SwipeItem.Single -> persist(item.item, revertStatus)
             is SwipeItem.Duplicates -> {
                 item.group.duplicates.forEach { persist(it, MediaStatus.PENDING) }
                 persist(item.group.original, MediaStatus.PENDING)
@@ -485,6 +530,7 @@ fun SwipeScreen(
 
     val gridMode = photosPerPage > 1
     val isDuplicatesDeck = deck?.type == DeckType.DUPLICATES
+    val isKeptDeck = deck?.type == DeckType.KEPT
     val showDateFilter = deck?.type != DeckType.ON_THIS_DAY && availableYears.size > 1
     val canFilter = deck != null && !isDuplicatesDeck && !scanning
 
@@ -610,13 +656,25 @@ fun SwipeScreen(
                         if (photos.isEmpty()) {
                             GridNoPhotosMessage()
                         } else {
-                            PhotoBoard(
-                                entries = photos,
-                                perPage = photosPerPage,
-                                onDecision = { item, status -> vm.decisionFor(item, status) },
-                                onInfo = { infoItem = it },
-                                onPreview = { previewItem = it },
-                            )
+                            Column(Modifier.fillMaxSize()) {
+                                BatchActionRow(
+                                    keptDeck = isKeptDeck,
+                                    onRestoreAll = { vm.restoreBatch(photos) },
+                                    onKeepAll = { vm.decideBatch(photos, MediaStatus.KEEP) },
+                                    onTrashAll = { vm.decideBatch(photos, MediaStatus.TRASH_QUEUED) },
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                PhotoBoard(
+                                    entries = photos,
+                                    perPage = photosPerPage,
+                                    onDecision = { item, status -> vm.decisionFor(item, status) },
+                                    onInfo = { infoItem = it },
+                                    onPreview = { previewItem = it },
+                                    onRestore = { vm.restore(it) },
+                                    keptDeck = isKeptDeck,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                     else -> {
@@ -665,8 +723,17 @@ fun SwipeScreen(
                     ) {
                         Icon(Icons.Filled.Delete, contentDescription = "Enviar a la papelera")
                     }
-                    FilledIconButton(onClick = { vm.decision(MediaStatus.KEEP) }) {
-                        Icon(Icons.Filled.Favorite, contentDescription = "Conservar")
+                    FilledIconButton(
+                        onClick = {
+                            if (isKeptDeck) items.firstOrNull()?.let { vm.restore(it) }
+                            else vm.decision(MediaStatus.KEEP)
+                        },
+                    ) {
+                        if (isKeptDeck) {
+                            Icon(Icons.Filled.Restore, contentDescription = "Restaurar")
+                        } else {
+                            Icon(Icons.Filled.Favorite, contentDescription = "Conservar")
+                        }
                     }
                 }
             }
@@ -714,6 +781,9 @@ private fun PhotoBoard(
     onDecision: (SwipeItem, MediaStatus) -> Unit,
     onInfo: (SwipeItem) -> Unit,
     onPreview: (SwipeItem) -> Unit,
+    onRestore: (SwipeItem) -> Unit,
+    keptDeck: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     if (entries.size == 1) {
         BoardCard(
@@ -722,7 +792,9 @@ private fun PhotoBoard(
             onDecision = onDecision,
             onInfo = onInfo,
             onPreview = onPreview,
-            modifier = Modifier.fillMaxSize(),
+            onRestore = onRestore,
+            keptDeck = keptDeck,
+            modifier = modifier.fillMaxSize(),
         )
         return
     }
@@ -732,7 +804,7 @@ private fun PhotoBoard(
     val buttonSize = if (perPage >= 6) 40.dp else 44.dp
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         var index = 0
@@ -751,6 +823,8 @@ private fun PhotoBoard(
                             onDecision = onDecision,
                             onInfo = onInfo,
                             onPreview = onPreview,
+                            onRestore = onRestore,
+                            keptDeck = keptDeck,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     } else {
@@ -769,6 +843,8 @@ private fun BoardCard(
     onDecision: (SwipeItem, MediaStatus) -> Unit,
     onInfo: (SwipeItem) -> Unit,
     onPreview: (SwipeItem) -> Unit,
+    onRestore: (SwipeItem) -> Unit,
+    keptDeck: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val display = entry.displayItem
@@ -831,15 +907,64 @@ private fun BoardCard(
                 )
             }
             FilledIconButton(
-                onClick = { onDecision(entry, MediaStatus.KEEP) },
+                onClick = {
+                    if (keptDeck) onRestore(entry) else onDecision(entry, MediaStatus.KEEP)
+                },
                 modifier = Modifier.size(buttonSize),
             ) {
-                Icon(
-                    Icons.Filled.Favorite,
-                    contentDescription = "Conservar",
-                    modifier = Modifier.size(iconSize),
-                )
+                if (keptDeck) {
+                    Icon(
+                        Icons.Filled.Restore,
+                        contentDescription = "Restaurar",
+                        modifier = Modifier.size(iconSize),
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Favorite,
+                        contentDescription = "Conservar",
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun BatchActionRow(
+    keptDeck: Boolean,
+    onRestoreAll: () -> Unit,
+    onKeepAll: () -> Unit,
+    onTrashAll: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (keptDeck) {
+            OutlinedButton(onClick = onRestoreAll, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Restaurar lote")
+            }
+        } else {
+            FilledTonalButton(onClick = onKeepAll, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Conservar lote")
+            }
+        }
+        OutlinedButton(
+            onClick = onTrashAll,
+            modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.tertiary,
+            ),
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Borrar lote")
         }
     }
 }

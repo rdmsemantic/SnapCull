@@ -47,7 +47,8 @@ class DeckAggregator(
 
     suspend fun getDecks(): List<Deck> = withContext(Dispatchers.IO) {
         val all = repo.allItems()
-        val decided = decidedIds()
+        val states = dao.all().associate { it.mediaId to it.status }
+        val decided = states.filterValues { it != MediaStatus.PENDING.name }.keys
         val now = Calendar.getInstance()
         val decks = mutableListOf<Deck>()
 
@@ -60,6 +61,18 @@ class DeckAggregator(
                     "all", "Todos", "${all.size} elementos",
                     DeckType.ALL, all.size, all.sumOf { it.sizeBytes },
                     reviewed = reviewed(all),
+                )
+            )
+        }
+
+        // Conservadas: lo que dio like, para revisarlo o restaurarlo a pendientes
+        val kept = all.filter { states[it.id] == MediaStatus.KEEP.name }
+        if (kept.isNotEmpty()) {
+            decks.add(
+                Deck(
+                    "kept", "Conservadas", "${kept.size} elementos",
+                    DeckType.KEPT, kept.size, kept.sumOf { it.sizeBytes },
+                    reviewed = kept.size,
                 )
             )
         }
@@ -157,6 +170,10 @@ class DeckAggregator(
         when (deck.type) {
             DeckType.ALL -> all
             DeckType.DATE, DeckType.TYPE -> emptyList()
+            DeckType.KEPT -> {
+                val keptIds = dao.byStatus(MediaStatus.KEEP.name).map { it.mediaId }.toSet()
+                all.filter { it.id in keptIds }
+            }
             DeckType.MONTH -> {
                 val (y, m) = parseMonthId(deck.id)
                 all.filter { it.dateTaken > 0 && sameMonth(it.dateTaken, y, m) }

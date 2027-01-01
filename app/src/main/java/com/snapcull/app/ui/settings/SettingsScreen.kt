@@ -44,6 +44,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.BlurSensitivity
+import com.snapcull.app.data.db.StatsEntity
+import com.snapcull.app.util.formatBytes
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val hashCount: StateFlow<Int> = _hashCount
     private val _blurCount = MutableStateFlow(0)
     val blurCount: StateFlow<Int> = _blurCount
+    private val _stats = MutableStateFlow<StatsEntity?>(null)
+    val stats: StateFlow<StatsEntity?> = _stats
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val swipeThreshold: StateFlow<Float> = settings.swipeThreshold
@@ -74,6 +78,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _stateCount.value = dao.countStates()
             _hashCount.value = dao.countHashes()
             _blurCount.value = dao.countBlur()
+            _stats.value = runCatching { dao.stats() }.getOrNull()
         }
     }
 
@@ -94,6 +99,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetBlur() {
         viewModelScope.launch {
             dao.clearBlur()
+            refreshCounts()
+        }
+    }
+
+    fun resetStats() {
+        viewModelScope.launch {
+            dao.clearStats()
             refreshCounts()
         }
     }
@@ -122,6 +134,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val stateCount by vm.stateCount.collectAsState()
     val hashCount by vm.hashCount.collectAsState()
     val blurCount by vm.blurCount.collectAsState()
+    val stats by vm.stats.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val threshold by vm.swipeThreshold.collectAsState()
     val blurSensitivity by vm.blurSensitivity.collectAsState()
@@ -174,6 +187,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                         title = "Restablecer análisis de borrosas",
                         subtitle = "$blurCount fotos analizadas · se re-escaneará al abrir la categoría",
                         onClick = { confirm = ResetConfirmation.BLUR },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
+                        title = "Restablecer estadísticas de ahorro",
+                        subtitle = "${formatBytes(stats?.freedBytes ?: 0L)} liberados · ${stats?.deletedCount ?: 0} archivos eliminados",
+                        onClick = { confirm = ResetConfirmation.STATS },
                     )
                     HorizontalDivider()
                     SettingRow(
@@ -326,6 +345,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             ResetConfirmation.REVIEW -> vm.resetReview()
                             ResetConfirmation.DUPLICATES -> vm.resetDuplicates()
                             ResetConfirmation.BLUR -> vm.resetBlur()
+                            ResetConfirmation.STATS -> vm.resetStats()
                             ResetConfirmation.ALL -> vm.resetAll()
                         }
                         confirm = null
@@ -352,6 +372,10 @@ private enum class ResetConfirmation(val title: String, val message: String) {
     BLUR(
         "¿Restablecer análisis de borrosas?",
         "Se borrarán los resultados de nitidez. La próxima vez que abras \"Posiblemente borrosas\" se volverá a analizar.",
+    ),
+    STATS(
+        "¿Restablecer estadísticas de ahorro?",
+        "Se pondrán a cero el espacio liberado y los archivos eliminados acumulados. No afecta a tus fotos.",
     ),
     ALL(
         "¿Restablecer todo?",

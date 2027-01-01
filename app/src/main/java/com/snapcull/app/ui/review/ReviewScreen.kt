@@ -57,6 +57,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.SnapCullApplication
 import com.snapcull.app.data.db.MediaStateEntity
+import com.snapcull.app.data.db.StatsEntity
 import com.snapcull.app.data.db.toMediaItem
 import com.snapcull.app.data.model.MediaItem
 import com.snapcull.app.data.model.MediaStatus
@@ -98,9 +99,15 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmMarked(selectedIds: Set<Long>) {
         val s = _state.value
         viewModelScope.launch {
+            var freedBytes = 0L
+            var deletedCount = 0
             for (item in s.items) {
-                val status =
-                    if (item.id in selectedIds) MediaStatus.DELETED else MediaStatus.KEEP
+                val deleted = item.id in selectedIds
+                val status = if (deleted) MediaStatus.DELETED else MediaStatus.KEEP
+                if (deleted) {
+                    freedBytes += item.sizeBytes
+                    deletedCount++
+                }
                 dao.upsert(
                     MediaStateEntity(
                         mediaId = item.id,
@@ -108,6 +115,16 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
                         sizeBytes = item.sizeBytes,
                         mimeType = item.mimeType,
                         status = status.name,
+                    )
+                )
+            }
+            // Estadísticas acumuladas de ahorro
+            if (deletedCount > 0) {
+                val cur = dao.stats() ?: StatsEntity()
+                dao.upsertStats(
+                    cur.copy(
+                        freedBytes = cur.freedBytes + freedBytes,
+                        deletedCount = cur.deletedCount + deletedCount,
                     )
                 )
             }
