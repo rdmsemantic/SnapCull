@@ -14,6 +14,14 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKeystore = rootProject.file("keystore.properties").exists()
 
+// Versión centralizada en version.properties (la gestiona scripts/release.ps1)
+val versionProperties = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) load(FileInputStream(f))
+}
+val appVersionName = versionProperties.getProperty("VERSION_NAME", "0.1.0")
+val appVersionCode = versionProperties.getProperty("VERSION_CODE", "1").toIntOrNull() ?: 1
+
 android {
     namespace = "com.snapcull.app"
     compileSdk = 35
@@ -22,8 +30,8 @@ android {
         applicationId = "com.snapcull.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {

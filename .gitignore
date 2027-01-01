@@ -9,3 +9,4 @@ keystore/
 *.hprof
 *.jks
 .cxx/
+dist/
