@@ -92,7 +92,6 @@ dependencies {
     implementation(libs.coil.gif)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui.compose)
-    implementation(libs.androidx.exifinterface)
 
     debugImplementation(libs.androidx.ui.tooling)
 }

@@ -5,7 +5,6 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.gif.GifDecoder
-import com.snapcull.app.data.GeoRepository
 import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.TrashRepository
@@ -25,7 +24,6 @@ class SnapCullApplication : Application(), SingletonImageLoader.Factory {
     val trashRepository: TrashRepository by lazy { TrashRepository(this) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val deckAggregator: DeckAggregator by lazy { DeckAggregator(mediaStore, database.mediaDao(), settings) }
-    val geoRepository: GeoRepository by lazy { GeoRepository(this, mediaStore, database.mediaDao()) }
 
     /**
      * Scope de aplicación para escrituras que NO deben cancelarse al salir de una pantalla

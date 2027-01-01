@@ -81,8 +81,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val blurCount: StateFlow<Int> = _blurCount
     private val _stats = MutableStateFlow<StatsEntity?>(null)
     val stats: StateFlow<StatsEntity?> = _stats
-    private val _geoCount = MutableStateFlow(0)
-    val geoCount: StateFlow<Int> = _geoCount
 
     private val _folders = MutableStateFlow<List<FolderEntry>>(emptyList())
     val folders: StateFlow<List<FolderEntry>> = _folders
@@ -129,7 +127,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _hashCount.value = dao.countHashes()
             _blurCount.value = dao.countBlur()
             _stats.value = runCatching { dao.stats() }.getOrNull()
-            _geoCount.value = runCatching { dao.countGeoLocated() }.getOrDefault(0)
         }
     }
 
@@ -150,13 +147,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetBlur() {
         viewModelScope.launch {
             dao.clearBlur()
-            refreshCounts()
-        }
-    }
-
-    fun resetGeo() {
-        viewModelScope.launch {
-            dao.clearGeo()
             refreshCounts()
         }
     }
@@ -199,7 +189,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val hashCount by vm.hashCount.collectAsState()
     val blurCount by vm.blurCount.collectAsState()
     val stats by vm.stats.collectAsState()
-    val geoCount by vm.geoCount.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val appPalette by vm.appPalette.collectAsState()
     val threshold by vm.swipeThreshold.collectAsState()
@@ -268,12 +257,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                     )
                     HorizontalDivider()
                     SettingRow(
-                        title = "Restablecer análisis de ubicaciones",
-                        subtitle = "$geoCount fotos con ubicación · se re-analizará al usar el filtro de país",
-                        onClick = { confirm = ResetConfirmation.GEO },
-                    )
-                    HorizontalDivider()
-                    SettingRow(
                         title = "Restablecer estadísticas de ahorro",
                         subtitle = "${formatBytes(stats?.freedBytes ?: 0L)} liberados · ${stats?.deletedCount ?: 0} archivos eliminados",
                         onClick = { confirm = ResetConfirmation.STATS },
@@ -281,7 +264,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                     HorizontalDivider()
                     SettingRow(
                         title = "Restablecer todo",
-                        subtitle = "Borra decisiones y todos los análisis (duplicados, borrosas y ubicaciones)",
+                        subtitle = "Borra decisiones y todos los análisis (duplicados y borrosas)",
                         onClick = { confirm = ResetConfirmation.ALL },
                     )
                 }
@@ -606,7 +589,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                             ResetConfirmation.REVIEW -> vm.resetReview()
                             ResetConfirmation.DUPLICATES -> vm.resetDuplicates()
                             ResetConfirmation.BLUR -> vm.resetBlur()
-                            ResetConfirmation.GEO -> vm.resetGeo()
                             ResetConfirmation.STATS -> vm.resetStats()
                             ResetConfirmation.ALL -> vm.resetAll()
                         }
@@ -634,10 +616,6 @@ private enum class ResetConfirmation(val title: String, val message: String) {
     BLUR(
         "¿Restablecer análisis de borrosas?",
         "Se borrarán los resultados de nitidez. La próxima vez que abras \"Posiblemente borrosas\" se volverá a analizar.",
-    ),
-    GEO(
-        "¿Restablecer análisis de ubicaciones?",
-        "Se borrará la caché de países de las fotos. La próxima vez que uses el filtro de país se volverá a analizar la ubicación.",
     ),
     STATS(
         "¿Restablecer estadísticas de ahorro?",
