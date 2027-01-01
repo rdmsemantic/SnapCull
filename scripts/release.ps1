@@ -66,7 +66,8 @@ if ($Version -ne "") {
 $newCode = $curCode + 1
 $tag = "v$newName"
 
-if (git tag --list $tag) { throw "El tag $tag ya existe. Usa otra versión." }
+$remoteTag = git ls-remote --tags origin "refs/tags/$tag" 2>$null
+if ($remoteTag) { throw "El tag $tag ya existe en el remoto. Usa otra versión." }
 
 Write-Host "==> Version $curName ($curCode) -> $newName ($newCode)"
 
@@ -93,7 +94,7 @@ if ($NoPush) {
     return
 }
 
-# --- 5. Commit + tag + push -------------------------------------------------
+# --- 5. Commit + sincronizar + tag + push ----------------------------------
 git add version.properties
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
@@ -101,7 +102,10 @@ if ($LASTEXITCODE -ne 0) {
 } else {
     Write-Host "==> version.properties sin cambios; se omite commit."
 }
-git tag -a $tag -m "Snap Cull $tag"
+# Integrar posibles commits hechos en GitHub antes de subir
+git pull --rebase origin main
+if ($LASTEXITCODE -ne 0) { throw "Fallo git pull --rebase" }
+git tag -f -a $tag -m "Snap Cull $tag"
 git push origin main
 if ($LASTEXITCODE -ne 0) { throw "Fallo git push de main" }
 git push origin $tag
