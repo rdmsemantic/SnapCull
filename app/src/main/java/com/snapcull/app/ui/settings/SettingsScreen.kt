@@ -1,0 +1,388 @@
+package com.snapcull.app.ui.settings
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.snapcull.app.SnapCullApplication
+import com.snapcull.app.data.BlurSensitivity
+import com.snapcull.app.data.SettingsRepository
+import com.snapcull.app.data.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(app: Application) : AndroidViewModel(app) {
+    private val graph = getApplication<SnapCullApplication>()
+    private val dao = graph.database.mediaDao()
+    private val settings = graph.settings
+
+    private val _stateCount = MutableStateFlow(0)
+    val stateCount: StateFlow<Int> = _stateCount
+    private val _hashCount = MutableStateFlow(0)
+    val hashCount: StateFlow<Int> = _hashCount
+    private val _blurCount = MutableStateFlow(0)
+    val blurCount: StateFlow<Int> = _blurCount
+
+    val themeMode: StateFlow<ThemeMode> = settings.themeMode
+    val swipeThreshold: StateFlow<Float> = settings.swipeThreshold
+    val blurSensitivity: StateFlow<BlurSensitivity> = settings.blurSensitivity
+    val photosPerPage: StateFlow<Int> = settings.photosPerPage
+
+    init { refreshCounts() }
+
+    private fun refreshCounts() {
+        viewModelScope.launch {
+            _stateCount.value = dao.countStates()
+            _hashCount.value = dao.countHashes()
+            _blurCount.value = dao.countBlur()
+        }
+    }
+
+    fun resetReview() {
+        viewModelScope.launch {
+            dao.clearStates()
+            refreshCounts()
+        }
+    }
+
+    fun resetDuplicates() {
+        viewModelScope.launch {
+            dao.clearHashes()
+            refreshCounts()
+        }
+    }
+
+    fun resetBlur() {
+        viewModelScope.launch {
+            dao.clearBlur()
+            refreshCounts()
+        }
+    }
+
+    fun resetAll() {
+        viewModelScope.launch {
+            dao.clearStates()
+            dao.clearHashes()
+            dao.clearBlur()
+            refreshCounts()
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
+    fun setSwipeThreshold(value: Float) = settings.setSwipeThreshold(value)
+    fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
+    fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = viewModel()
+    val context = LocalContext.current
+
+    val stateCount by vm.stateCount.collectAsState()
+    val hashCount by vm.hashCount.collectAsState()
+    val blurCount by vm.blurCount.collectAsState()
+    val themeMode by vm.themeMode.collectAsState()
+    val threshold by vm.swipeThreshold.collectAsState()
+    val blurSensitivity by vm.blurSensitivity.collectAsState()
+    val photosPerPage by vm.photosPerPage.collectAsState()
+
+    var confirm by remember { mutableStateOf<ResetConfirmation?>(null) }
+
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "—"
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Ajustes") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                    }
+                },
+            )
+        },
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            // ------------------------------------------------ Datos y progreso
+            SectionTitle("Datos y progreso")
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    SettingRow(
+                        title = "Reiniciar progreso de revisión",
+                        subtitle = "$stateCount decisiones guardadas · todas las fotos volverán a aparecer",
+                        onClick = { confirm = ResetConfirmation.REVIEW },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
+                        title = "Restablecer análisis de duplicados",
+                        subtitle = "$hashCount fotos analizadas · se re-escaneará al abrir Duplicados",
+                        onClick = { confirm = ResetConfirmation.DUPLICATES },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
+                        title = "Restablecer análisis de borrosas",
+                        subtitle = "$blurCount fotos analizadas · se re-escaneará al abrir la categoría",
+                        onClick = { confirm = ResetConfirmation.BLUR },
+                    )
+                    HorizontalDivider()
+                    SettingRow(
+                        title = "Restablecer todo",
+                        subtitle = "Borra decisiones y todos los análisis",
+                        onClick = { confirm = ResetConfirmation.ALL },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // ------------------------------------------------------ Apariencia
+            SectionTitle("Apariencia")
+            Text("Tema", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = themeMode == ThemeMode.SYSTEM,
+                    onClick = { vm.setThemeMode(ThemeMode.SYSTEM) },
+                    label = { Text("Sistema") },
+                )
+                FilterChip(
+                    selected = themeMode == ThemeMode.LIGHT,
+                    onClick = { vm.setThemeMode(ThemeMode.LIGHT) },
+                    label = { Text("Claro") },
+                )
+                FilterChip(
+                    selected = themeMode == ThemeMode.DARK,
+                    onClick = { vm.setThemeMode(ThemeMode.DARK) },
+                    label = { Text("Oscuro") },
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // ----------------------------------------------------------- Swipe
+            SectionTitle("Swipe")
+            Text("Sensibilidad del deslizamiento", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = threshold == SettingsRepository.THRESHOLD_LOW,
+                    onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_LOW) },
+                    label = { Text("Baja") },
+                )
+                FilterChip(
+                    selected = threshold == SettingsRepository.THRESHOLD_MEDIUM,
+                    onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_MEDIUM) },
+                    label = { Text("Media") },
+                )
+                FilterChip(
+                    selected = threshold == SettingsRepository.THRESHOLD_HIGH,
+                    onClick = { vm.setSwipeThreshold(SettingsRepository.THRESHOLD_HIGH) },
+                    label = { Text("Alta") },
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // -------------------------------------------------------- Revisión
+            SectionTitle("Revisión")
+            Text("Fotos por pantalla", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (n in SettingsRepository.PHOTOS_PER_PAGE_OPTIONS) {
+                    FilterChip(
+                        selected = photosPerPage == n,
+                        onClick = { vm.setPhotosPerPage(n) },
+                        label = { Text(if (n == 1) "1 (deslizar)" else "$n") },
+                    )
+                }
+            }
+            Text(
+                when (photosPerPage) {
+                    1 -> "Modo tarjeta: desliza para decidir."
+                    2 -> "Dos fotos apiladas (una arriba y otra abajo) con botones individuales."
+                    else -> "Modo rejilla: $photosPerPage fotos a la vez con botones individuales. Solo fotos (los vídeos se revisan en modo 1)."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // --------------------------------------------------------- Análisis
+            SectionTitle("Análisis")
+            Text("Sensibilidad de fotos borrosas", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = blurSensitivity == BlurSensitivity.LOW,
+                    onClick = { vm.setBlurSensitivity(BlurSensitivity.LOW) },
+                    label = { Text("Baja") },
+                )
+                FilterChip(
+                    selected = blurSensitivity == BlurSensitivity.MEDIUM,
+                    onClick = { vm.setBlurSensitivity(BlurSensitivity.MEDIUM) },
+                    label = { Text("Media") },
+                )
+                FilterChip(
+                    selected = blurSensitivity == BlurSensitivity.HIGH,
+                    onClick = { vm.setBlurSensitivity(BlurSensitivity.HIGH) },
+                    label = { Text("Alta") },
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // -------------------------------------------------------- Acerca de
+            SectionTitle("Acerca de")
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Snap Cull $versionName", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Limpieza de galería 100% local: tus fotos y metadatos no salen del dispositivo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(
+                        onClick = {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            )
+                            runCatching { context.startActivity(intent) }
+                        },
+                    ) {
+                        Text("Permisos de la app")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    confirm?.let { c ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(c.title) },
+            text = { Text(c.message) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when (c) {
+                            ResetConfirmation.REVIEW -> vm.resetReview()
+                            ResetConfirmation.DUPLICATES -> vm.resetDuplicates()
+                            ResetConfirmation.BLUR -> vm.resetBlur()
+                            ResetConfirmation.ALL -> vm.resetAll()
+                        }
+                        confirm = null
+                    },
+                ) { Text("Reiniciar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = null }) { Text("Cancelar") }
+            },
+        )
+    }
+}
+
+private enum class ResetConfirmation(val title: String, val message: String) {
+    REVIEW(
+        "¿Reiniciar progreso de revisión?",
+        "Todas las fotos y vídeos volverán a aparecer en los mazos. También se vaciará la cola de borrado pendiente. " +
+            "No se borra nada de tu galería.",
+    ),
+    DUPLICATES(
+        "¿Restablecer análisis de duplicados?",
+        "Se borrarán los hashes guardados. La próxima vez que abras \"Duplicados\" se volverá a analizar la galería.",
+    ),
+    BLUR(
+        "¿Restablecer análisis de borrosas?",
+        "Se borrarán los resultados de nitidez. La próxima vez que abras \"Posiblemente borrosas\" se volverá a analizar.",
+    ),
+    ALL(
+        "¿Restablecer todo?",
+        "Se borrarán las decisiones de revisión y todos los análisis (duplicados y borrosas). No se borra nada de tu galería.",
+    ),
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun SettingRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(16.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

@@ -1,0 +1,29 @@
+package com.snapcull.app
+
+import android.app.Application
+import com.snapcull.app.data.MediaStoreRepository
+import com.snapcull.app.data.SettingsRepository
+import com.snapcull.app.data.TrashRepository
+import com.snapcull.app.data.db.SnapCullDatabase
+import com.snapcull.app.domain.DeckAggregator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Contenedor manual de dependencias (sin framework DI en el MVP).
+ * Todos los ViewModels acceden a las dependencias a través de esta Application.
+ */
+class SnapCullApplication : Application() {
+    val database: SnapCullDatabase by lazy { SnapCullDatabase.get(this) }
+    val mediaStore: MediaStoreRepository by lazy { MediaStoreRepository(this) }
+    val trashRepository: TrashRepository by lazy { TrashRepository(this) }
+    val settings: SettingsRepository by lazy { SettingsRepository(this) }
+    val deckAggregator: DeckAggregator by lazy { DeckAggregator(mediaStore, database.mediaDao(), settings) }
+
+    /**
+     * Scope de aplicación para escrituras que NO deben cancelarse al salir de una pantalla
+     * (p. ej. guardar una decisión de swipe justo antes de pulsar atrás).
+     */
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+}

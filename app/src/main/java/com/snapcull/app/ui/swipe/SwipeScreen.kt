@@ -1,0 +1,1324 @@
+package com.snapcull.app.ui.swipe
+
+import android.app.Application
+import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.compose.PlayerSurface
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import coil3.compose.AsyncImage
+import com.snapcull.app.SnapCullApplication
+import com.snapcull.app.data.db.MediaStateEntity
+import com.snapcull.app.data.model.Deck
+import com.snapcull.app.data.model.DeckType
+import com.snapcull.app.data.model.DuplicateGroup
+import com.snapcull.app.data.model.MediaItem
+import com.snapcull.app.data.model.MediaStatus
+import com.snapcull.app.util.formatBytes
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.roundToInt
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+sealed interface SwipeItem {
+    val displayItem: MediaItem
+    data class Single(val item: MediaItem) : SwipeItem {
+        override val displayItem: MediaItem get() = item
+    }
+    data class Duplicates(val group: DuplicateGroup) : SwipeItem {
+        override val displayItem: MediaItem get() = group.original
+    }
+}
+
+enum class FilterType { ALL, PHOTOS, VIDEOS }
+
+data class MediaFilter(
+    val type: FilterType = FilterType.ALL,
+    val minSizeBytes: Long = 0L,
+    val year: Int? = null,
+    val month: Int? = null,
+) {
+    val isActive: Boolean
+        get() = type != FilterType.ALL || minSizeBytes > 0L || year != null || month != null
+
+    /** Número de criterios de filtro activos (para el badge del icono). */
+    val activeCount: Int
+        get() = (if (type != FilterType.ALL) 1 else 0) +
+            (if (minSizeBytes > 0L) 1 else 0) +
+            (if (year != null) 1 else 0) +
+            (if (month != null) 1 else 0)
+
+    /** Resumen legible de los filtros activos (p. ej. "Fotos · > 10 MB · 2025 · mar"). */
+    fun summary(): String {
+        val parts = mutableListOf<String>()
+        when (type) {
+            FilterType.PHOTOS -> parts.add("Fotos")
+            FilterType.VIDEOS -> parts.add("Vídeos")
+            FilterType.ALL -> {}
+        }
+        if (minSizeBytes > 0L) parts.add("> ${minSizeBytes / (1024 * 1024)} MB")
+        year?.let { parts.add(it.toString()) }
+        month?.let { parts.add(SHORT_MONTHS.getOrElse(it) { "" }) }
+        return parts.joinToString(" · ")
+    }
+
+    fun matches(item: MediaItem): Boolean {
+        val typeOk = when (type) {
+            FilterType.ALL -> true
+            FilterType.PHOTOS -> !item.isVideo
+            FilterType.VIDEOS -> item.isVideo
+        }
+        if (!typeOk || item.sizeBytes < minSizeBytes) return false
+        if (year == null && month == null) return true
+        if (item.dateTaken <= 0) return false
+        val c = Calendar.getInstance().apply { timeInMillis = item.dateTaken }
+        if (year != null && c.get(Calendar.YEAR) != year) return false
+        if (month != null && c.get(Calendar.MONTH) != month) return false
+        return true
+    }
+}
+
+val SIZE_10_MB = 10L * 1024 * 1024
+val SIZE_50_MB = 50L * 1024 * 1024
+
+val SHORT_MONTHS = arrayOf(
+    "ene", "feb", "mar", "abr", "may", "jun",
+    "jul", "ago", "sep", "oct", "nov", "dic",
+)
+
+private fun yearOf(millis: Long): Int =
+    Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.YEAR)
+
+private fun monthOf(millis: Long): Int =
+    Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.MONTH)
+
+class SwipeViewModel(app: Application) : AndroidViewModel(app) {
+    private val graph = getApplication<SnapCullApplication>()
+    private val dao = graph.database.mediaDao()
+    private val aggregator = graph.deckAggregator
+
+    private val _deck = MutableStateFlow<Deck?>(null)
+    val deck: StateFlow<Deck?> = _deck
+    private val _items = MutableStateFlow<List<SwipeItem>>(emptyList())
+    val items: StateFlow<List<SwipeItem>> = _items
+    private val _reviewed = MutableStateFlow(0)
+    val reviewed: StateFlow<Int> = _reviewed
+    private val _total = MutableStateFlow(0)
+    val total: StateFlow<Int> = _total
+    private val _reviewedPhotos = MutableStateFlow(0)
+    val reviewedPhotos: StateFlow<Int> = _reviewedPhotos
+    private val _totalPhotos = MutableStateFlow(0)
+    val totalPhotos: StateFlow<Int> = _totalPhotos
+    private val _finished = MutableStateFlow(false)
+    val finished: StateFlow<Boolean> = _finished
+    private val _trashQueueCount = MutableStateFlow(0)
+    val trashQueueCount: StateFlow<Int> = _trashQueueCount
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning
+    private val _scanProgress = MutableStateFlow(0 to 0)
+    val scanProgress: StateFlow<Pair<Int, Int>> = _scanProgress
+    private val _filter = MutableStateFlow(MediaFilter())
+    val filter: StateFlow<MediaFilter> = _filter
+    private val _availableYears = MutableStateFlow<List<Int>>(emptyList())
+    val availableYears: StateFlow<List<Int>> = _availableYears
+    private val _availableMonths = MutableStateFlow<List<Int>>(emptyList())
+    val availableMonths: StateFlow<List<Int>> = _availableMonths
+
+    private val undoStack = ArrayDeque<Pair<SwipeItem, MediaStatus>>()
+    private var allPending: List<SwipeItem> = emptyList()
+    private val decidedIds = mutableSetOf<Long>()
+    private var loadedDeckId: String? = null
+    private var loadJob: Job? = null
+
+    // Las decisiones se escriben en un scope de aplicación (no en viewModelScope)
+    // para que no se cancelen si el usuario sale de la pantalla justo tras el swipe.
+    private val appScope = graph.applicationScope
+    private val persistMutex = Mutex()
+
+    fun setFilterType(type: FilterType) = updateFilter(_filter.value.copy(type = type))
+
+    fun setFilterMinSize(bytes: Long) = updateFilter(_filter.value.copy(minSizeBytes = bytes))
+
+    fun setFilterYear(year: Int?) = updateFilter(_filter.value.copy(year = year, month = null))
+
+    fun setFilterMonth(month: Int?) = updateFilter(_filter.value.copy(month = month))
+
+    fun clearFilters() = updateFilter(MediaFilter())
+
+    private fun updateFilter(newFilter: MediaFilter) {
+        if (_filter.value == newFilter) return
+        _filter.value = newFilter
+        undoStack.clear()
+        _canUndo.value = false
+        rebuildFiltered()
+        refreshDateOptions()
+    }
+
+    private fun refreshDateOptions() {
+        val years = allPending
+            .map { it.displayItem.dateTaken }
+            .filter { it > 0 }
+            .map { yearOf(it) }
+            .distinct()
+            .sortedDescending()
+        _availableYears.value = years
+
+        val selectedYear = _filter.value.year
+        _availableMonths.value = if (selectedYear == null) {
+            emptyList()
+        } else {
+            allPending
+                .map { it.displayItem.dateTaken }
+                .filter { it > 0 && yearOf(it) == selectedYear }
+                .map { monthOf(it) }
+                .distinct()
+                .sortedDescending()
+        }
+    }
+
+    private fun rebuildFiltered() {
+        val f = _filter.value
+        val pendingForFilter = allPending.filter { f.matches(it.displayItem) }
+        val list = pendingForFilter.filter { it.displayItem.id !in decidedIds }
+        _items.value = list
+        _total.value = pendingForFilter.size
+        _reviewed.value = pendingForFilter.size - list.size
+        val photosInFilter = pendingForFilter.count { !it.displayItem.isVideo }
+        _totalPhotos.value = photosInFilter
+        _reviewedPhotos.value = photosInFilter - list.count { !it.displayItem.isVideo }
+        _finished.value = list.isEmpty()
+    }
+
+    fun load(deckId: String) {
+        if (loadedDeckId == deckId) return
+        loadedDeckId = deckId
+        undoStack.clear()
+        decidedIds.clear()
+        _filter.value = MediaFilter()
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val d = aggregator.deckById(deckId)
+            _deck.value = d
+            val statuses = dao.all().associate { it.mediaId to it.status }
+            val list: List<SwipeItem> = when (d?.type) {
+                DeckType.DUPLICATES -> {
+                    if (!aggregator.hasAnalyzedDuplicates()) {
+                        _scanning.value = true
+                        _scanProgress.value = 0 to 0
+                        try {
+                            aggregator.scanDuplicates { done, total ->
+                                _scanProgress.value = done to total
+                            }
+                        } finally {
+                            _scanning.value = false
+                        }
+                    }
+                    aggregator.duplicateGroups()
+                        .filter { g ->
+                            when (statuses[g.original.id]) {
+                                MediaStatus.KEEP.name,
+                                MediaStatus.TRASH_QUEUED.name,
+                                MediaStatus.DELETED.name -> false
+                                else -> true
+                            }
+                        }
+                        .map { SwipeItem.Duplicates(it) }
+                }
+                DeckType.BLURRY -> {
+                    if (!aggregator.hasAnalyzedBlurry()) {
+                        _scanning.value = true
+                        _scanProgress.value = 0 to 0
+                        try {
+                            aggregator.scanBlurry { done, total ->
+                                _scanProgress.value = done to total
+                            }
+                        } finally {
+                            _scanning.value = false
+                        }
+                    }
+                    val all = d.let { aggregator.itemsFor(it) }
+                    all.filter { m ->
+                        when (statuses[m.id]) {
+                            MediaStatus.KEEP.name,
+                            MediaStatus.TRASH_QUEUED.name,
+                            MediaStatus.DELETED.name -> false
+                            else -> true
+                        }
+                    }.map { SwipeItem.Single(it) }
+                }
+                else -> {
+                    val all = d?.let { aggregator.itemsFor(it) } ?: emptyList()
+                    all.filter { m ->
+                        when (statuses[m.id]) {
+                            MediaStatus.KEEP.name,
+                            MediaStatus.TRASH_QUEUED.name,
+                            MediaStatus.DELETED.name -> false
+                            else -> true
+                        }
+                    }.map { SwipeItem.Single(it) }
+                }
+            }
+            allPending = list
+            rebuildFiltered()
+            refreshDateOptions()
+            _canUndo.value = false
+            refreshQueueCount()
+        }
+    }
+
+    fun cancelScan() {
+        loadJob?.cancel()
+        loadJob = null
+        loadedDeckId = null
+        _scanning.value = false
+        _scanProgress.value = 0 to 0
+    }
+
+    /** Decide el primer ítem pendiente (modo 1 foto: swipe y botones inferiores). */
+    fun decision(status: MediaStatus) {
+        val first = _items.value.firstOrNull() ?: return
+        decisionFor(first, status)
+    }
+
+    /** Decide un ítem concreto (botones por tarjeta en modo rejilla). */
+    fun decisionFor(item: SwipeItem, status: MediaStatus) {
+        if (item.displayItem.id in decidedIds) return
+        undoStack.addLast(item to status)
+        if (undoStack.size > 10) undoStack.removeFirst()
+        decidedIds.add(item.displayItem.id)
+        applyDecision(item, status)
+        rebuildFiltered()
+        _canUndo.value = true
+    }
+
+    fun undo() {
+        val last = undoStack.removeLastOrNull()
+        if (last == null) {
+            _canUndo.value = false
+            return
+        }
+        revertDecision(last.first, last.second)
+        decidedIds.remove(last.first.displayItem.id)
+        rebuildFiltered()
+        _canUndo.value = undoStack.isNotEmpty()
+    }
+
+    private fun applyDecision(item: SwipeItem, status: MediaStatus) {
+        when (item) {
+            is SwipeItem.Single -> persist(item.item, status)
+            is SwipeItem.Duplicates -> {
+                if (status == MediaStatus.TRASH_QUEUED) {
+                    item.group.duplicates.forEach { persist(it, MediaStatus.TRASH_QUEUED) }
+                    persist(item.group.original, MediaStatus.KEEP)
+                } else {
+                    persist(item.group.original, MediaStatus.KEEP)
+                }
+            }
+        }
+    }
+
+    private fun revertDecision(item: SwipeItem, status: MediaStatus) {
+        when (item) {
+            is SwipeItem.Single -> persist(item.item, MediaStatus.PENDING)
+            is SwipeItem.Duplicates -> {
+                item.group.duplicates.forEach { persist(it, MediaStatus.PENDING) }
+                persist(item.group.original, MediaStatus.PENDING)
+            }
+        }
+    }
+
+    private fun persist(item: MediaItem, status: MediaStatus) {
+        appScope.launch {
+            persistMutex.withLock {
+                dao.upsert(
+                    MediaStateEntity(
+                        mediaId = item.id,
+                        uri = item.uri.toString(),
+                        sizeBytes = item.sizeBytes,
+                        mimeType = item.mimeType,
+                        status = status.name,
+                    )
+                )
+            }
+            updateQueueCount()
+        }
+    }
+
+    private suspend fun updateQueueCount() {
+        _trashQueueCount.value = dao.byStatus(MediaStatus.TRASH_QUEUED.name).size
+    }
+
+    private fun refreshQueueCount() {
+        viewModelScope.launch { updateQueueCount() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeScreen(
+    deckId: String,
+    onBack: () -> Unit,
+    onOpenReview: () -> Unit,
+) {
+    val vm: SwipeViewModel = viewModel()
+    LaunchedEffect(deckId) { vm.load(deckId) }
+
+    val context = LocalContext.current
+    val deck by vm.deck.collectAsState()
+    val items by vm.items.collectAsState()
+    val reviewed by vm.reviewed.collectAsState()
+    val total by vm.total.collectAsState()
+    val reviewedPhotos by vm.reviewedPhotos.collectAsState()
+    val totalPhotos by vm.totalPhotos.collectAsState()
+    val finished by vm.finished.collectAsState()
+    val trashCount by vm.trashQueueCount.collectAsState()
+    val canUndo by vm.canUndo.collectAsState()
+    val scanning by vm.scanning.collectAsState()
+    val scanProgress by vm.scanProgress.collectAsState()
+    val filter by vm.filter.collectAsState()
+    val availableYears by vm.availableYears.collectAsState()
+    val availableMonths by vm.availableMonths.collectAsState()
+    val photosPerPage by (context.applicationContext as SnapCullApplication)
+        .settings.photosPerPage.collectAsState()
+
+    var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
+    var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+
+    // Atrás: cierra primero el preview / el detalle; si no, sale del mazo.
+    androidx.activity.compose.BackHandler(enabled = previewItem != null || infoItem != null) {
+        if (previewItem != null) previewItem = null else infoItem = null
+    }
+
+    val gridMode = photosPerPage > 1
+    val isDuplicatesDeck = deck?.type == DeckType.DUPLICATES
+    val showDateFilter = deck?.type != DeckType.ON_THIS_DAY && availableYears.size > 1
+    val canFilter = deck != null && !isDuplicatesDeck && !scanning
+
+    val progressText: String? = when {
+        scanning || finished -> null
+        gridMode -> if (totalPhotos > 0) "$reviewedPhotos / $totalPhotos" else null
+        items.isNotEmpty() -> "${reviewed + 1} / $total"
+        else -> null
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(deck?.title.orEmpty())
+                        if (progressText != null) {
+                            Text(
+                                progressText,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                    }
+                },
+                actions = {
+                    if (canFilter) {
+                        IconButton(onClick = { showFilters = !showFilters }) {
+                            BadgedBox(
+                                badge = {
+                                    if (filter.isActive) Badge { Text("${filter.activeCount}") }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FilterList,
+                                    contentDescription = if (showFilters) "Ocultar filtros" else "Mostrar filtros",
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = onOpenReview) {
+                        BadgedBox(
+                            badge = { if (trashCount > 0) Badge { Text("$trashCount") } }
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Revisar cola de borrado")
+                        }
+                    }
+                },
+            )
+        },
+    ) { inner ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .padding(16.dp),
+        ) {
+            AnimatedVisibility(
+                visible = showFilters && canFilter,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                FilterRow(
+                    filter = filter,
+                    onType = { vm.setFilterType(it) },
+                    onMinSize = { vm.setFilterMinSize(it) },
+                    showDate = showDateFilter,
+                    availableYears = availableYears,
+                    availableMonths = availableMonths,
+                    onYear = { vm.setFilterYear(it) },
+                    onMonth = { vm.setFilterMonth(it) },
+                )
+            }
+            if (!showFilters && filter.isActive && canFilter) {
+                ActiveFilterSummary(
+                    summary = filter.summary(),
+                    onClear = { vm.clearFilters() },
+                )
+            }
+            if (!finished && !scanning) {
+                val progress = if (gridMode) {
+                    if (totalPhotos > 0) reviewedPhotos.toFloat() / totalPhotos else 0f
+                } else {
+                    if (total > 0) (reviewed + 1f) / total else 0f
+                }
+                if (!gridMode || totalPhotos > 0) {
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    scanning -> ScanningState(
+                        done = scanProgress.first,
+                        total = scanProgress.second,
+                        message = if (deck?.type == DeckType.BLURRY) {
+                            "Analizando la nitidez de las fotos…"
+                        } else {
+                            "Analizando la galería en busca de fotos duplicadas…"
+                        },
+                        onCancel = {
+                            vm.cancelScan()
+                            onBack()
+                        },
+                    )
+                    finished && items.isEmpty() && filter.isActive -> FilterEmptyState(
+                        onClear = { vm.clearFilters() },
+                    )
+                    finished -> FinishedDeck(onOpenReview)
+                    gridMode -> {
+                        val photos = items.filter { !it.displayItem.isVideo }.take(photosPerPage)
+                        if (photos.isEmpty()) {
+                            GridNoPhotosMessage()
+                        } else {
+                            PhotoBoard(
+                                entries = photos,
+                                perPage = photosPerPage,
+                                onDecision = { item, status -> vm.decisionFor(item, status) },
+                                onInfo = { infoItem = it },
+                                onPreview = { previewItem = it },
+                            )
+                        }
+                    }
+                    else -> {
+                        val current = items.firstOrNull()
+                        if (current != null) {
+                            val display = current.displayItem
+                            val dupCount = (current as? SwipeItem.Duplicates)?.group?.duplicateCount
+                            SwipeCard(
+                                item = display,
+                                duplicateCount = dupCount,
+                                onSwipe = { vm.decision(it) },
+                                onOpenPreview = { previewItem = current },
+                            )
+                        }
+                    }
+                }
+                infoItem?.let { target ->
+                    InfoOverlay(
+                        item = target.displayItem,
+                        duplicateCount = (target as? SwipeItem.Duplicates)?.group?.duplicateCount,
+                        onClose = { infoItem = null },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { vm.undo() }, enabled = canUndo) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Deshacer")
+                }
+                if (!gridMode) {
+                    IconButton(
+                        onClick = { infoItem = if (infoItem == null) items.firstOrNull() else null },
+                        enabled = !finished,
+                    ) {
+                        Icon(Icons.Filled.Info, contentDescription = "Información")
+                    }
+                    FilledIconButton(
+                        onClick = { vm.decision(MediaStatus.TRASH_QUEUED) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                        ),
+                    ) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Enviar a la papelera")
+                    }
+                    FilledIconButton(onClick = { vm.decision(MediaStatus.KEEP) }) {
+                        Icon(Icons.Filled.Favorite, contentDescription = "Conservar")
+                    }
+                }
+            }
+        }
+
+        previewItem?.let { target ->
+            FullScreenPreview(
+                entry = target,
+                onClose = { previewItem = null },
+                onDecision = { item, status -> vm.decisionFor(item, status) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GridNoPhotosMessage() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(24.dp),
+    ) {
+        Text(
+            "No quedan fotos por revisar en modo rejilla",
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Los vídeos se revisan en modo 1 foto (deslizar).",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Tablero responsive: reparte las fotos por filas/columnas ocupando todo el
+ * espacio disponible (2 -> 2 filas × 1 col; 4 -> 2×2; 6 -> 3×2).
+ */
+@Composable
+private fun PhotoBoard(
+    entries: List<SwipeItem>,
+    perPage: Int,
+    onDecision: (SwipeItem, MediaStatus) -> Unit,
+    onInfo: (SwipeItem) -> Unit,
+    onPreview: (SwipeItem) -> Unit,
+) {
+    if (entries.size == 1) {
+        BoardCard(
+            entry = entries.first(),
+            buttonSize = 44.dp,
+            onDecision = onDecision,
+            onInfo = onInfo,
+            onPreview = onPreview,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+
+    val columns = if (perPage == 2) 1 else 2
+    val rows = if (perPage == 2) 2 else (perPage / 2).coerceAtLeast(1)
+    val buttonSize = if (perPage >= 6) 40.dp else 44.dp
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        var index = 0
+        repeat(rows) {
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(columns) {
+                    val entry = entries.getOrNull(index)
+                    index++
+                    if (entry != null) {
+                        BoardCard(
+                            entry = entry,
+                            buttonSize = buttonSize,
+                            onDecision = onDecision,
+                            onInfo = onInfo,
+                            onPreview = onPreview,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardCard(
+    entry: SwipeItem,
+    buttonSize: androidx.compose.ui.unit.Dp,
+    onDecision: (SwipeItem, MediaStatus) -> Unit,
+    onInfo: (SwipeItem) -> Unit,
+    onPreview: (SwipeItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val display = entry.displayItem
+    val dupCount = (entry as? SwipeItem.Duplicates)?.group?.duplicateCount
+    val iconSize = if (buttonSize <= 40.dp) 20.dp else 22.dp
+
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onPreview(entry) },
+        ) {
+            AsyncImage(
+                model = display.uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (dupCount != null && dupCount > 0) {
+                Text(
+                    "$dupCount duplicadas",
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                            RoundedCornerShape(6.dp),
+                        )
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            IconButton(onClick = { onInfo(entry) }, modifier = Modifier.size(buttonSize)) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = "Detalle",
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+            FilledIconButton(
+                onClick = { onDecision(entry, MediaStatus.TRASH_QUEUED) },
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                ),
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = "Enviar a la papelera",
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+            FilledIconButton(
+                onClick = { onDecision(entry, MediaStatus.KEEP) },
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.Filled.Favorite,
+                    contentDescription = "Conservar",
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveFilterSummary(summary: String, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.FilterList,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "Filtros: $summary",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        TextButton(onClick = onClear, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+            Text("Quitar")
+        }
+    }
+}
+
+@Composable
+private fun FilterRow(
+    filter: MediaFilter,
+    onType: (FilterType) -> Unit,
+    onMinSize: (Long) -> Unit,
+    showDate: Boolean,
+    availableYears: List<Int>,
+    availableMonths: List<Int>,
+    onYear: (Int?) -> Unit,
+    onMonth: (Int?) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = filter.type == FilterType.ALL,
+                onClick = { onType(FilterType.ALL) },
+                label = { Text("Todo") },
+            )
+            FilterChip(
+                selected = filter.type == FilterType.PHOTOS,
+                onClick = { onType(FilterType.PHOTOS) },
+                label = { Text("Fotos") },
+            )
+            FilterChip(
+                selected = filter.type == FilterType.VIDEOS,
+                onClick = { onType(FilterType.VIDEOS) },
+                label = { Text("Vídeos") },
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = filter.minSizeBytes == 0L,
+                onClick = { onMinSize(0L) },
+                label = { Text("Cualquier tamaño") },
+            )
+            FilterChip(
+                selected = filter.minSizeBytes == SIZE_10_MB,
+                onClick = { onMinSize(SIZE_10_MB) },
+                label = { Text("> 10 MB") },
+            )
+            FilterChip(
+                selected = filter.minSizeBytes == SIZE_50_MB,
+                onClick = { onMinSize(SIZE_50_MB) },
+                label = { Text("> 50 MB") },
+            )
+        }
+        if (showDate) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = filter.year == null,
+                    onClick = { onYear(null) },
+                    label = { Text("Todos los años") },
+                )
+                for (y in availableYears) {
+                    FilterChip(
+                        selected = filter.year == y,
+                        onClick = { onYear(y) },
+                        label = { Text(y.toString()) },
+                    )
+                }
+            }
+        }
+        if (showDate && filter.year != null && availableMonths.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = filter.month == null,
+                    onClick = { onMonth(null) },
+                    label = { Text("Todos los meses") },
+                )
+                for (m in availableMonths) {
+                    FilterChip(
+                        selected = filter.month == m,
+                        onClick = { onMonth(m) },
+                        label = { Text(SHORT_MONTHS[m]) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterEmptyState(onClear: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("No hay elementos con este filtro", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onClear) { Text("Quitar filtros") }
+    }
+}
+
+@Composable
+private fun ScanningState(done: Int, total: Int, message: String, onCancel: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(16.dp))
+        Text(message, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (total > 0) "$done / $total" else "Preparando…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (total > 0) {
+            LinearProgressIndicator(
+                progress = { done.toFloat() / total.toFloat() },
+                modifier = Modifier.fillMaxWidth(0.7f).padding(top = 12.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = onCancel) { Text("Cancelar") }
+    }
+}
+
+@Composable
+private fun FinishedDeck(onOpenReview: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("¡Mazo terminado!", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onOpenReview) { Text("Revisar elementos para borrar") }
+    }
+}
+
+@Composable
+internal fun InfoOverlay(
+    item: MediaItem,
+    duplicateCount: Int? = null,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+    ) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+        ) {
+            Text("Información", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+
+            val name = item.fileName.ifBlank { "—" }
+            val folder = item.relativePath.trimEnd('/').ifBlank { "—" }
+
+            SelectionContainer {
+                Column {
+                    InfoRow("Nombre", name)
+                    InfoRow("Carpeta", folder)
+                    InfoRow("Tamaño", formatBytes(item.sizeBytes))
+                    InfoRow("Fecha", formatDate(item.dateTaken))
+                    if (item.width > 0 && item.height > 0) {
+                        InfoRow("Resolución", "${item.width} × ${item.height}")
+                    }
+                    if (item.isVideo) {
+                        InfoRow("Duración", formatDuration(item.durationMs))
+                    }
+                    if (duplicateCount != null && duplicateCount > 0) {
+                        InfoRow("Duplicados", duplicateCount.toString())
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onClose) { Text("Cerrar") }
+        }
+    }
+}
+
+@Composable
+internal fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(84.dp),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun SwipeCard(
+    item: MediaItem,
+    duplicateCount: Int? = null,
+    onSwipe: (MediaStatus) -> Unit,
+    onOpenPreview: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val swipeThreshold by (context.applicationContext as SnapCullApplication)
+        .settings.swipeThreshold.collectAsState()
+    val swipeX = remember(item.id) { Animatable(0f) }
+    val swipeY = remember(item.id) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+
+    var scale by remember(item.id) { mutableFloatStateOf(1f) }
+    var imageOffset by remember(item.id) { mutableStateOf(Offset.Zero) }
+    val zoomed = scale > 1.01f
+
+    var videoFailed by remember(item.id) { mutableStateOf(false) }
+
+    val exoPlayer = remember(item.id) {
+        if (item.isVideo) {
+            ExoPlayer.Builder(context).build().apply {
+                addListener(object : Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        videoFailed = true
+                    }
+                })
+                setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
+                repeatMode = Player.REPEAT_MODE_ONE
+                volume = 0f
+                playWhenReady = true
+                prepare()
+            }
+        } else {
+            null
+        }
+    }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer?.release() }
+    }
+    var muted by remember(item.id) { mutableStateOf(true) }
+
+    var widthPx = 0f
+
+    val openExternal: () -> Unit = {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(item.uri, item.mimeType)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(intent)
+        } catch (t: Throwable) {
+            // sin app para abrirlo
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .fillMaxHeight(0.9f)
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            .offset { IntOffset(swipeX.value.roundToInt(), swipeY.value.roundToInt()) }
+            .graphicsLayer {
+                rotationZ = if (widthPx > 0) (swipeX.value / widthPx) * 18f else 0f
+                alpha = 1f
+            }
+            .pointerInput(item.id, item.isVideo, zoomed, swipeThreshold) {
+                val zoomActive = !item.isVideo && zoomed
+                if (zoomActive) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 4f)
+                        imageOffset += pan
+                        if (scale <= 1.01f) imageOffset = Offset.Zero
+                    }
+                } else {
+                    detectDragGestures(
+                        onDrag = { change, amount ->
+                            change.consume()
+                            scope.launch {
+                                swipeX.snapTo(swipeX.value + amount.x)
+                                swipeY.snapTo(swipeY.value + amount.y)
+                            }
+                        },
+                        onDragEnd = {
+                            val threshold = widthPx * swipeThreshold
+                            when {
+                                swipeX.value > threshold -> scope.launch {
+                                    swipeX.animateTo(widthPx * 2f)
+                                    onSwipe(MediaStatus.KEEP)
+                                }
+                                swipeX.value < -threshold -> scope.launch {
+                                    swipeX.animateTo(-widthPx * 2f)
+                                    onSwipe(MediaStatus.TRASH_QUEUED)
+                                }
+                                else -> {
+                                    scope.launch { swipeX.animateTo(0f) }
+                                    scope.launch { swipeY.animateTo(0f) }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            .pointerInput(item.id) {
+                if (item.isVideo) {
+                    detectTapGestures(onTap = {
+                        muted = !muted
+                        exoPlayer?.volume = if (muted) 0f else 1f
+                    })
+                } else {
+                    detectTapGestures(
+                        onTap = { onOpenPreview() },
+                        onDoubleTap = {
+                            if (zoomed) {
+                                scale = 1f
+                                imageOffset = Offset.Zero
+                            } else {
+                                scale = 2.5f
+                            }
+                        },
+                    )
+                }
+            },
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.isVideo) {
+                if (videoFailed) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            imageVector = Icons.Filled.Videocam,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("No se puede reproducir este vídeo")
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = openExternal) { Text("Abrir en reproductor externo") }
+                        Spacer(Modifier.weight(1f))
+                    }
+                } else {
+                    if (exoPlayer != null) {
+                        PlayerSurface(
+                            player = exoPlayer,
+                            modifier = Modifier.fillMaxSize(),
+                            surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                        )
+                    }
+                    Icon(
+                        imageVector = if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                        contentDescription = if (muted) "Activar audio" else "Silenciar",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp)
+                            .size(24.dp),
+                    )
+                    Text(
+                        "VÍDEO · ${formatDuration(item.durationMs)}",
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(12.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                RoundedCornerShape(6.dp),
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = item.uri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = imageOffset.x
+                            translationY = imageOffset.y
+                        },
+                )
+            }
+
+            if (duplicateCount != null && duplicateCount > 0) {
+                Text(
+                    "$duplicateCount duplicadas",
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                            RoundedCornerShape(6.dp),
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+
+            val swipeRatio = if (widthPx > 0) (swipeX.value / widthPx).coerceIn(-1f, 1f) else 0f
+            if (swipeRatio < -0.12f) {
+                Text(
+                    "BORRAR",
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(16.dp)
+                        .graphicsLayer { alpha = (-swipeRatio * 2f).coerceIn(0f, 1f) },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            if (swipeRatio > 0.12f) {
+                Text(
+                    "CONSERVAR",
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(16.dp)
+                        .graphicsLayer { alpha = (swipeRatio * 2f).coerceIn(0f, 1f) },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val total = ms / 1000
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
+private fun formatDate(millis: Long): String {
+    if (millis <= 0) return "—"
+    return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(millis))
+}

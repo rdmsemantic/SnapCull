@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Símbolo ajustado al viewport (tarjeta + flecha de swipe + destello).
+         Monocromo: se tiñe con el color primario desde Compose. -->
+    <group
+        android:scaleX="0.7857"
+        android:scaleY="0.7857"
+        android:translateX="-18.43"
+        android:translateY="-18.44">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M38,32 L70,32 A12,12 0 0 1 82,44 L82,64 A12,12 0 0 1 70,76 L38,76 A12,12 0 0 1 26,64 L26,44 A12,12 0 0 1 38,32 Z M34,50 L60,50 L60,44 L78,54 L60,64 L60,58 L34,58 Z M40,35 C41.5,38 43.5,40 47,40.5 C43.5,41 41.5,43 40,46 C38.5,43 36.5,41 33,40.5 C36.5,40 38.5,38 40,35 Z" />
+    </group>
+</vector>
