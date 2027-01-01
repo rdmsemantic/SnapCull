@@ -336,7 +336,9 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
                 st == MediaStatus.DELETED.name
             !dbDecided && m.id !in decidedIds
         }
-        if (members.isEmpty()) null else DupSourceGroup(g.original.id, members)
+        // Un grupo de duplicados necesita al menos 2 fotos pendientes que comparar;
+        // con una sola ya no hay duplicado que decidir.
+        if (members.size < 2) null else DupSourceGroup(g.original.id, members)
     }
 
     /** Recalcula los grupos visibles en la rejilla de comparación (con su estado por foto). */
@@ -347,7 +349,7 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
         }
         _duplicateGroups.value = duplicateSource.mapNotNull { src ->
             val members = src.members.map { m -> DuplicateMember(m, decidedStatus[m.id]) }
-            if (members.any { it.decidedStatus == null }) {
+            if (members.size >= 2 && members.any { it.decidedStatus == null }) {
                 DuplicateGroupUi(members, src.suggestedOriginalId)
             } else {
                 null
@@ -1130,8 +1132,9 @@ private fun DuplicateGroupsBoard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val pendingCount = group.members.count { it.decidedStatus == null }
                 val suffix = if (pendingCount < group.members.size) " · $pendingCount pendientes" else ""
+                val n = group.members.size
                 Text(
-                    "Grupo ${index + 1} · ${group.members.size} fotos$suffix",
+                    "Grupo ${index + 1} · $n ${if (n == 1) "foto" else "fotos"}$suffix",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
