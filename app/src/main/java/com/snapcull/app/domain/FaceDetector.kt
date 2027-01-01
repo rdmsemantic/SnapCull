@@ -31,6 +31,7 @@ class FaceDetector(
         items: List<MediaItem>,
         cached: Map<Long, MediaFaceEntity>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onBatch: suspend (List<MediaFaceEntity>) -> Unit = {},
     ): List<MediaFaceEntity> = withContext(Dispatchers.IO) {
         val images = items.filter { !it.isVideo }
         val toCompute = images.filter { item ->
@@ -50,11 +51,11 @@ class FaceDetector(
             .setMinFaceSize(0.08f)
             .build()
         val detector = FaceDetection.getClient(options)
-        val result = ArrayList<MediaFaceEntity>(toCompute.size)
+        val batch = ArrayList<MediaFaceEntity>(64)
         try {
             for (item in toCompute) {
                 val count = countFaces(detector, item)
-                result.add(
+                batch.add(
                     MediaFaceEntity(
                         mediaId = item.id,
                         sizeBytes = item.sizeBytes,
@@ -62,13 +63,21 @@ class FaceDetector(
                         faceCount = count,
                     )
                 )
+                if (batch.size >= 64) {
+                    onBatch(batch.toList())
+                    batch.clear()
+                }
                 done++
                 onProgress(done, total)
+            }
+            if (batch.isNotEmpty()) {
+                onBatch(batch.toList())
+                batch.clear()
             }
         } finally {
             runCatching { detector.close() }
         }
-        result
+        emptyList() // ya persistido por lotes mediante onBatch
     }
 
     private suspend fun countFaces(detector: FaceDetector, item: MediaItem): Int {

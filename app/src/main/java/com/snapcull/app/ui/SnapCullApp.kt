@@ -1,9 +1,14 @@
 package com.snapcull.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.StateFlow
 import com.snapcull.app.domain.DECK_DATE
 import com.snapcull.app.domain.DECK_FOLDERS
 import com.snapcull.app.domain.DECK_TYPE
@@ -32,8 +37,23 @@ object Routes {
 }
 
 @Composable
-fun SnapCullApp() {
+fun SnapCullApp(
+    pendingDeck: StateFlow<String?>? = null,
+    onPendingDeckConsumed: () -> Unit = {},
+) {
     val navController = rememberNavController()
+    val pending by (pendingDeck ?: emptyDeckFlow).collectAsState()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    // Si se llega desde una notificación de "análisis completado", abrir el mazo al estar en Mazos.
+    LaunchedEffect(currentRoute, pending) {
+        val target = pending
+        if (currentRoute == Routes.DECKS && target != null) {
+            onPendingDeckConsumed()
+            navController.navigate(Routes.swipe(target))
+        }
+    }
 
     NavHost(navController = navController, startDestination = Routes.ONBOARDING) {
         composable(Routes.ONBOARDING) {
@@ -100,3 +120,5 @@ fun SnapCullApp() {
         }
     }
 }
+
+private val emptyDeckFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

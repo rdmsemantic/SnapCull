@@ -12,6 +12,7 @@ import com.snapcull.app.data.TrashRepository
 import com.snapcull.app.data.db.SnapCullDatabase
 import com.snapcull.app.domain.DeckAggregator
 import com.snapcull.app.domain.FaceDetector
+import com.snapcull.app.domain.ScanManager
 import com.snapcull.app.util.localizedResources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ class SnapCullApplication : Application(), SingletonImageLoader.Factory {
     val trashRepository: TrashRepository by lazy { TrashRepository(this) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val faceDetector: FaceDetector by lazy { FaceDetector(mediaStore, this) }
+    val scanManager: ScanManager by lazy { ScanManager(this) }
 
     val deckAggregator: DeckAggregator by lazy {
         DeckAggregator(mediaStore, database.mediaDao(), settings, {

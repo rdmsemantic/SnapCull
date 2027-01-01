@@ -42,6 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import com.snapcull.app.R
@@ -89,6 +92,15 @@ fun TypesScreen(
 
     val categories by vm.categories.collectAsState()
     val loading by vm.loading.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val graph = remember(context) { context.applicationContext as com.snapcull.app.SnapCullApplication }
+    val running by graph.scanManager.running.collectAsState()
+    val progressMap by graph.scanManager.progress.collectAsState()
+    var wasRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        if (wasRunning && running.isEmpty()) vm.refresh()
+        wasRunning = running.isNotEmpty()
+    }
 
     Scaffold(
         topBar = {
@@ -116,7 +128,17 @@ fun TypesScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(categories, key = { it.id }) { category ->
-                        CategoryCard(category, onOpenCategory)
+                        val scanType = when (category.type) {
+                            DeckType.BLURRY -> com.snapcull.app.domain.ScanType.BLURRY
+                            DeckType.PORTRAITS, DeckType.GROUPS -> com.snapcull.app.domain.ScanType.FACES
+                            else -> null
+                        }
+                        val progress = if (scanType != null && scanType in running) progressMap[scanType] else null
+                        val progressText = progress?.let {
+                            val pct = if (it.second > 0) it.first * 100 / it.second else 0
+                            stringResource(R.string.scanning_progress, pct)
+                        }
+                        CategoryCard(category, onOpenCategory, progressText)
                     }
                 }
             }
@@ -125,7 +147,7 @@ fun TypesScreen(
 }
 
 @Composable
-private fun CategoryCard(deck: Deck, onOpen: (String) -> Unit) {
+private fun CategoryCard(deck: Deck, onOpen: (String) -> Unit, progressText: String? = null) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -154,7 +176,7 @@ private fun CategoryCard(deck: Deck, onOpen: (String) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(deck.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(R.string.deck_subtitle_size, deck.subtitle, formatBytes(deck.totalBytes)),
+                    progressText ?: stringResource(R.string.deck_subtitle_size, deck.subtitle, formatBytes(deck.totalBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

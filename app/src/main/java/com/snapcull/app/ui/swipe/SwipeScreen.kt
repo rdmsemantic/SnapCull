@@ -1,7 +1,12 @@
 package com.snapcull.app.ui.swipe
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
@@ -103,8 +108,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -132,10 +139,12 @@ import com.snapcull.app.data.model.SIZE_50_MB
 import com.snapcull.app.data.model.folderKeyOf
 import com.snapcull.app.data.model.MediaStatus
 import com.snapcull.app.data.model.ROOT_FOLDER_KEY
+import com.snapcull.app.domain.ScanType
 import com.snapcull.app.util.formatBytes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -179,6 +188,14 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = graph.database.mediaDao()
     private val aggregator = graph.deckAggregator
     private val settings = graph.settings
+    private val scanManager = graph.scanManager
+
+    private fun scanTypeFor(type: DeckType?): ScanType? = when (type) {
+        DeckType.DUPLICATES -> ScanType.DUPLICATES
+        DeckType.BLURRY -> ScanType.BLURRY
+        DeckType.PORTRAITS, DeckType.GROUPS -> ScanType.FACES
+        else -> null
+    }
 
     val duplicateMode: StateFlow<DuplicateMode> = settings.duplicateMode
 
@@ -242,6 +259,19 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val decidedIds = mutableSetOf<Long>()
     private var loadedDeckId: String? = null
     private var loadJob: Job? = null
+
+    init {
+        // Refleja en la UI el estado del escaneo en segundo plano.
+        viewModelScope.launch {
+            combine(scanManager.running, scanManager.progress, _deck) { running, progress, deck ->
+                Triple(running, progress, deck)
+            }.collect { (running, progress, deck) ->
+                val t = scanTypeFor(deck?.type)
+                _scanning.value = t != null && t in running
+                _scanProgress.value = if (t != null) progress[t] ?: (0 to 0) else (0 to 0)
+            }
+        }
+    }
 
     // Las decisiones se escriben en un scope de aplicación (no en viewModelScope)
     // para que no se cancelen si el usuario sale de la pantalla justo tras el swipe.
@@ -405,64 +435,53 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
             val list: List<SwipeItem> = when (d?.type) {
                 DeckType.DUPLICATES -> {
                     if (!aggregator.hasAnalyzedDuplicates()) {
+                        scanManager.enqueue(ScanType.DUPLICATES)
                         _scanning.value = true
                         _scanProgress.value = 0 to 0
-                        try {
-                            aggregator.scanDuplicates { done, total ->
-                                _scanProgress.value = done to total
-                            }
-                        } finally {
-                            _scanning.value = false
-                        }
+                        duplicateSource = emptyList()
+                        emptyList()
+                    } else {
+                        // Rejilla de comparación: todos los miembros de cada grupo
+                        val groups = aggregator.duplicateGroups(settings.duplicateMode.value)
+                        duplicateSource = buildDuplicateSource(groups, statuses)
+                        duplicateSource.flatMap { it.members }.map { SwipeItem.Single(it) }
                     }
-                    // Rejilla de comparación: todos los miembros de cada grupo
-                    val groups = aggregator.duplicateGroups(settings.duplicateMode.value)
-                    duplicateSource = buildDuplicateSource(groups, statuses)
-                    duplicateSource.flatMap { it.members }.map { SwipeItem.Single(it) }
                 }
                 DeckType.BLURRY -> {
                     if (!aggregator.hasAnalyzedBlurry()) {
+                        scanManager.enqueue(ScanType.BLURRY)
                         _scanning.value = true
                         _scanProgress.value = 0 to 0
-                        try {
-                            aggregator.scanBlurry { done, total ->
-                                _scanProgress.value = done to total
+                        emptyList()
+                    } else {
+                        val all = d.let { aggregator.itemsFor(it) }
+                        all.filter { m ->
+                            when (statuses[m.id]) {
+                                MediaStatus.KEEP.name,
+                                MediaStatus.TRASH_QUEUED.name,
+                                MediaStatus.DELETED.name -> false
+                                else -> true
                             }
-                        } finally {
-                            _scanning.value = false
-                        }
+                        }.map { SwipeItem.Single(it) }
                     }
-                    val all = d.let { aggregator.itemsFor(it) }
-                    all.filter { m ->
-                        when (statuses[m.id]) {
-                            MediaStatus.KEEP.name,
-                            MediaStatus.TRASH_QUEUED.name,
-                            MediaStatus.DELETED.name -> false
-                            else -> true
-                        }
-                    }.map { SwipeItem.Single(it) }
                 }
                 DeckType.PORTRAITS, DeckType.GROUPS -> {
                     if (!aggregator.hasAnalyzedFaces()) {
+                        scanManager.enqueue(ScanType.FACES)
                         _scanning.value = true
                         _scanProgress.value = 0 to 0
-                        try {
-                            aggregator.scanFaces { done, total ->
-                                _scanProgress.value = done to total
+                        emptyList()
+                    } else {
+                        val all = d.let { aggregator.itemsFor(it) }
+                        all.filter { m ->
+                            when (statuses[m.id]) {
+                                MediaStatus.KEEP.name,
+                                MediaStatus.TRASH_QUEUED.name,
+                                MediaStatus.DELETED.name -> false
+                                else -> true
                             }
-                        } finally {
-                            _scanning.value = false
-                        }
+                        }.map { SwipeItem.Single(it) }
                     }
-                    val all = d.let { aggregator.itemsFor(it) }
-                    all.filter { m ->
-                        when (statuses[m.id]) {
-                            MediaStatus.KEEP.name,
-                            MediaStatus.TRASH_QUEUED.name,
-                            MediaStatus.DELETED.name -> false
-                            else -> true
-                        }
-                    }.map { SwipeItem.Single(it) }
                 }
                 DeckType.KEPT -> {
                     // Las conservadas ya están "decididas": aquí se muestran todas
@@ -491,11 +510,18 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelScan() {
+        scanTypeFor(_deck.value?.type)?.let { scanManager.cancel(it) }
         loadJob?.cancel()
         loadJob = null
         loadedDeckId = null
         _scanning.value = false
         _scanProgress.value = 0 to 0
+    }
+
+    /** Recarga el mazo actual (p. ej. al terminar un escaneo en segundo plano). */
+    fun reload(deckId: String) {
+        loadedDeckId = null
+        load(deckId)
     }
 
     /** Decide el primer ítem pendiente (modo 1 foto: swipe y botones inferiores). */
@@ -659,6 +685,26 @@ fun SwipeScreen(
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+
+    // Permiso de notificaciones (Android 13+) para mostrar el progreso del análisis en segundo plano.
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(scanning) {
+        if (scanning && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Al terminar un escaneo en segundo plano, recargar el mazo para mostrar los resultados.
+    var scanWasRunning by remember { mutableStateOf(false) }
+    LaunchedEffect(scanning) {
+        if (scanWasRunning && !scanning) vm.reload(deckId)
+        scanWasRunning = scanning
+    }
 
     // Atrás: cierra primero el preview / el detalle; si no, sale del mazo.
     androidx.activity.compose.BackHandler(enabled = previewItem != null || infoItem != null) {
@@ -1647,7 +1693,15 @@ private fun ScanningState(done: Int, total: Int, message: String, onCancel: () -
                 modifier = Modifier.fillMaxWidth(0.7f).padding(top = 12.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.scan_background_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Spacer(Modifier.height(12.dp))
         TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }

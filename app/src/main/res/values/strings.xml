@@ -307,4 +307,13 @@
     <string name="settings_reset_faces_sub">%1$s · se re-escaneará al abrir Retratos o Fotos en grupo</string>
     <string name="dialog_reset_faces_title">¿Restablecer análisis de caras?</string>
     <string name="dialog_reset_faces_msg">Se borrarán los resultados de detección de caras. La próxima vez que abras Retratos o Fotos en grupo se volverá a analizar.</string>
+
+    <string name="scan_faces_title">Retratos y Fotos en grupo</string>
+    <string name="notif_channel_name">Análisis en segundo plano</string>
+    <string name="notif_scanning">Analizando %1$s…</string>
+    <string name="notif_progress">%1$d / %2$d fotos</string>
+    <string name="notif_complete_title">Análisis completado</string>
+    <string name="notif_complete_text">Toca para ver los resultados de %1$s</string>
+    <string name="scan_background_hint">Puedes salir de la app: el análisis seguirá en segundo plano.</string>
+    <string name="scanning_progress">Analizando… %1$d %%</string>
 </resources>

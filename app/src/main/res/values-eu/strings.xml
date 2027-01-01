@@ -299,4 +299,13 @@
     <string name="settings_reset_faces_sub">%1$s · berriro aztertuko da Erretratuak edo Taldeko argazkiak irekitzean</string>
     <string name="dialog_reset_faces_title">Berrezarri aurpegien analisia?</string>
     <string name="dialog_reset_faces_msg">Aurpegi-detekzioaren emaitzak ezabatuko dira. Hurrengo aldian Erretratuak edo Taldeko argazkiak irekitzean, berriro aztertuko da.</string>
+
+    <string name="scan_faces_title">Erretratuak eta Taldeko argazkiak</string>
+    <string name="notif_channel_name">Analisia bigarren planoan</string>
+    <string name="notif_scanning">%1$s aztertzen…</string>
+    <string name="notif_progress">%1$d / %2$d argazki</string>
+    <string name="notif_complete_title">Analisia amaituta</string>
+    <string name="notif_complete_text">Sakatu %1$s emaitzak ikusteko</string>
+    <string name="scan_background_hint">Aplikaziotik irten zaitezke: analisiak bigarren planoan jarraituko du.</string>
+    <string name="scanning_progress">Aztertzen… %1$d %%</string>
 </resources>

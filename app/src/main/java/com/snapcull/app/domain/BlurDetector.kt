@@ -29,6 +29,7 @@ class BlurDetector(private val repo: MediaStoreRepository) {
         items: List<MediaItem>,
         cached: Map<Long, MediaBlurEntity>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onBatch: suspend (List<MediaBlurEntity>) -> Unit = {},
     ): List<MediaBlurEntity> = withContext(Dispatchers.IO) {
         val images = items.filter { !it.isVideo }
         val toCompute = images.filter { item ->
@@ -43,7 +44,7 @@ class BlurDetector(private val repo: MediaStoreRepository) {
 
         val mutex = Mutex()
         val semaphore = Semaphore(4)
-        val computed = mutableListOf<MediaBlurEntity>()
+        val batch = ArrayList<MediaBlurEntity>(128)
 
         coroutineScope {
             toCompute.map { item ->
@@ -56,16 +57,26 @@ class BlurDetector(private val repo: MediaStoreRepository) {
                             dateTaken = item.dateTaken,
                             score = score ?: -1f,
                         )
+                        var flush: List<MediaBlurEntity>? = null
                         mutex.withLock {
-                            computed.add(record)
+                            batch.add(record)
+                            if (batch.size >= 128) {
+                                flush = batch.toList()
+                                batch.clear()
+                            }
                             done++
                             onProgress(done, total)
                         }
+                        flush?.let { onBatch(it) }
                     }
                 }
             }.awaitAll()
         }
-        computed
+        if (batch.isNotEmpty()) {
+            onBatch(batch.toList())
+            batch.clear()
+        }
+        emptyList() // ya persistido por lotes mediante onBatch
     }
 
     private suspend fun scoreOf(item: MediaItem): Float? {

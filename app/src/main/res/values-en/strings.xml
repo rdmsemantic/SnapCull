@@ -299,4 +299,13 @@
     <string name="settings_reset_faces_sub">%1$s · it will be rescanned when opening Portraits or Group photos</string>
     <string name="dialog_reset_faces_title">Reset face analysis?</string>
     <string name="dialog_reset_faces_msg">Face detection results will be erased. The next time you open Portraits or Group photos it will be analyzed again.</string>
+
+    <string name="scan_faces_title">Portraits and Group photos</string>
+    <string name="notif_channel_name">Background analysis</string>
+    <string name="notif_scanning">Analyzing %1$s…</string>
+    <string name="notif_progress">%1$d / %2$d photos</string>
+    <string name="notif_complete_title">Analysis complete</string>
+    <string name="notif_complete_text">Tap to see the results of %1$s</string>
+    <string name="scan_background_hint">You can leave the app: analysis will continue in the background.</string>
+    <string name="scanning_progress">Analyzing… %1$d %%</string>
 </resources>

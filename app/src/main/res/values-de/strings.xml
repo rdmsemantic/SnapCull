@@ -299,4 +299,13 @@
     <string name="settings_reset_faces_sub">%1$s · wird beim Öffnen von Porträts oder Gruppenfotos neu gescannt</string>
     <string name="dialog_reset_faces_title">Gesichtsanalyse zurücksetzen?</string>
     <string name="dialog_reset_faces_msg">Die Gesichtserkennungs-Ergebnisse werden gelöscht. Beim nächsten Öffnen von Porträts oder Gruppenfotos wird erneut analysiert.</string>
+
+    <string name="scan_faces_title">Porträts und Gruppenfotos</string>
+    <string name="notif_channel_name">Analyse im Hintergrund</string>
+    <string name="notif_scanning">%1$s wird analysiert…</string>
+    <string name="notif_progress">%1$d / %2$d Fotos</string>
+    <string name="notif_complete_title">Analyse abgeschlossen</string>
+    <string name="notif_complete_text">Tippen, um die Ergebnisse von %1$s zu sehen</string>
+    <string name="scan_background_hint">Du kannst die App verlassen: Die Analyse läuft im Hintergrund weiter.</string>
+    <string name="scanning_progress">Analyse… %1$d %%</string>
 </resources>

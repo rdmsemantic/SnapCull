@@ -358,7 +358,7 @@ class DeckAggregator(
         withContext(Dispatchers.IO) {
             val all = analysisItems(visibleItems())
             val cached = dao.allBlur().associateBy { it.mediaId }
-            val newScores = blurDetector.computeScores(all, cached, onProgress)
+            val newScores = blurDetector.computeScores(all, cached, onProgress, onBatch = { dao.upsertBlur(it) })
             if (newScores.isNotEmpty()) dao.upsertBlur(newScores)
         }
 
@@ -382,7 +382,7 @@ class DeckAggregator(
         withContext(Dispatchers.IO) {
             val all = analysisItems(visibleItems())
             val cached = dao.allFaces().associateBy { it.mediaId }
-            val newFaces = faceDetector.computeFaces(all, cached, onProgress)
+            val newFaces = faceDetector.computeFaces(all, cached, onProgress, onBatch = { dao.upsertFaces(it) })
             if (newFaces.isNotEmpty()) dao.upsertFaces(newFaces)
         }
 
@@ -577,7 +577,7 @@ class DeckAggregator(
     ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
         val all = analysisItems(visibleItems())
         val cached = dao.allHashes().associateBy { it.mediaId }
-        val newHashes = detector.computeHashes(all, cached, onProgress)
+        val newHashes = detector.computeHashes(all, cached, onProgress, onBatch = { dao.upsertHashes(it) })
         if (newHashes.isNotEmpty()) dao.upsertHashes(newHashes)
         exactGroupsFrom(all, dao.allHashes().associateBy { it.mediaId })
     }

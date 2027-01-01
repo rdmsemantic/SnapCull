@@ -31,6 +31,7 @@ class DuplicateDetector(private val repo: MediaStoreRepository) {
         items: List<MediaItem>,
         cached: Map<Long, MediaHashEntity>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onBatch: suspend (List<MediaHashEntity>) -> Unit = {},
     ): List<MediaHashEntity> = withContext(Dispatchers.IO) {
         val images = items.filter { !it.isVideo }
         val toCompute = images.filter { item ->
@@ -46,7 +47,7 @@ class DuplicateDetector(private val repo: MediaStoreRepository) {
 
         val mutex = Mutex()
         val semaphore = Semaphore(4)
-        val computed = mutableListOf<MediaHashEntity>()
+        val batch = ArrayList<MediaHashEntity>(128)
 
         coroutineScope {
             toCompute.map { item ->
@@ -59,17 +60,27 @@ class DuplicateDetector(private val repo: MediaStoreRepository) {
                             // marca como procesada para no reintentar indefinidamente
                             MediaHashEntity(item.id, item.sizeBytes, item.dateTaken, 0L, -1)
                         }
+                        var flush: List<MediaHashEntity>? = null
                         mutex.withLock {
-                            computed.add(record)
+                            batch.add(record)
+                            if (batch.size >= 128) {
+                                flush = batch.toList()
+                                batch.clear()
+                            }
                             done++
                             onProgress(done, total)
                         }
+                        flush?.let { onBatch(it) }
                     }
                 }
             }.awaitAll()
         }
 
-        computed
+        if (batch.isNotEmpty()) {
+            onBatch(batch.toList())
+            batch.clear()
+        }
+        emptyList() // ya persistido por lotes mediante onBatch
     }
 
     private suspend fun imageKey(item: MediaItem): Pair<Long, Int>? {

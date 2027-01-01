@@ -299,4 +299,13 @@
     <string name="settings_reset_faces_sub">%1$s · relancée à l\'ouverture de Portraits ou Photos de groupe</string>
     <string name="dialog_reset_faces_title">Réinitialiser l\'analyse des visages ?</string>
     <string name="dialog_reset_faces_msg">Les résultats de détection des visages seront effacés. La prochaine fois que vous ouvrirez Portraits ou Photos de groupe, l\'analyse sera refaite.</string>
+
+    <string name="scan_faces_title">Portraits et Photos de groupe</string>
+    <string name="notif_channel_name">Analyse en arrière-plan</string>
+    <string name="notif_scanning">Analyse de %1$s…</string>
+    <string name="notif_progress">%1$d / %2$d photos</string>
+    <string name="notif_complete_title">Analyse terminée</string>
+    <string name="notif_complete_text">Touchez pour voir les résultats de %1$s</string>
+    <string name="scan_background_hint">Vous pouvez quitter l\'app : l\'analyse continue en arrière-plan.</string>
+    <string name="scanning_progress">Analyse… %1$d %%</string>
 </resources>
