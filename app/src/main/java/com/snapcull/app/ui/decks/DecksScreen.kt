@@ -114,6 +114,7 @@ fun DecksScreen(
     onOpenDeck: (String) -> Unit,
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     val vm: DecksViewModel = viewModel()
     val decks by vm.decks.collectAsState()
@@ -207,7 +208,7 @@ fun DecksScreen(
                         val saved = stats
                         if (saved != null && saved.freedBytes > 0) {
                             item(key = "stats") {
-                                StatsCard(saved)
+                                StatsCard(saved, onClick = onOpenStats)
                             }
                         }
                         items(decks, key = { it.id }) { deck ->
@@ -221,8 +222,12 @@ fun DecksScreen(
 }
 
 @Composable
-private fun StatsCard(stats: StatsEntity) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun StatsCard(stats: StatsEntity, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+    ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,

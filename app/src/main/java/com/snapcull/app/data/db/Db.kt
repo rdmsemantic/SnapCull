@@ -57,6 +57,15 @@ data class StatsEntity(
     val deletedCount: Int = 0,
 )
 
+/** Estadísticas diarias para el gráfico de evolución (day = epochDay local). */
+@Entity(tableName = "stats_daily")
+data class DailyStatsEntity(
+    @PrimaryKey val day: Long,
+    val reviewed: Int = 0,
+    val deleted: Int = 0,
+    val freedBytes: Long = 0L,
+)
+
 @Dao
 interface MediaDao {
     @Query("SELECT * FROM media_state WHERE mediaId = :id")
@@ -121,6 +130,24 @@ interface MediaDao {
 
     @Query("DELETE FROM media_stats")
     suspend fun clearStats()
+
+    @Query(
+        "INSERT INTO stats_daily (day, reviewed, deleted, freedBytes) VALUES (:day, :reviewed, :deleted, :bytes) " +
+            "ON CONFLICT(day) DO UPDATE SET " +
+            "reviewed = MAX(0, reviewed + :reviewed), " +
+            "deleted = deleted + :deleted, " +
+            "freedBytes = freedBytes + :bytes"
+    )
+    suspend fun addDaily(day: Long, reviewed: Int, deleted: Int, bytes: Long)
+
+    @Query("SELECT * FROM stats_daily WHERE day >= :fromDay ORDER BY day")
+    suspend fun dailySince(fromDay: Long): List<DailyStatsEntity>
+
+    @Query("SELECT COALESCE(SUM(reviewed), 0) FROM stats_daily")
+    suspend fun totalReviewed(): Int
+
+    @Query("DELETE FROM stats_daily")
+    suspend fun clearDaily()
 }
 
 fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
@@ -131,8 +158,11 @@ fun MediaStateEntity.toMediaItem(): MediaItem = MediaItem(
 )
 
 @Database(
-    entities = [MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class, StatsEntity::class],
-    version = 4,
+    entities = [
+        MediaStateEntity::class, MediaHashEntity::class, MediaBlurEntity::class,
+        StatsEntity::class, DailyStatsEntity::class,
+    ],
+    version = 5,
     exportSchema = false,
 )
 abstract class SnapCullDatabase : RoomDatabase() {
@@ -181,13 +211,26 @@ abstract class SnapCullDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `stats_daily` (" +
+                        "`day` INTEGER NOT NULL, " +
+                        "`reviewed` INTEGER NOT NULL, " +
+                        "`deleted` INTEGER NOT NULL, " +
+                        "`freedBytes` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`day`))"
+                )
+            }
+        }
+
         fun get(context: Context): SnapCullDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SnapCullDatabase::class.java,
                     "snapcull.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }

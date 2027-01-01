@@ -144,6 +144,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetStats() {
         viewModelScope.launch {
             dao.clearStats()
+            dao.clearDaily()
             refreshCounts()
         }
     }
@@ -166,7 +167,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val vm: SettingsViewModel = viewModel()
     val context = LocalContext.current
 
@@ -214,6 +215,12 @@ fun SettingsScreen(onBack: () -> Unit) {
             SectionTitle("Datos y progreso")
             Card(Modifier.fillMaxWidth()) {
                 Column {
+                    SettingRow(
+                        title = "Estadísticas",
+                        subtitle = "Evolución de revisadas, eliminadas y espacio liberado",
+                        onClick = onOpenStats,
+                    )
+                    HorizontalDivider()
                     SettingRow(
                         title = "Reiniciar progreso de revisión",
                         subtitle = "$stateCount decisiones guardadas · todas las fotos volverán a aparecer",

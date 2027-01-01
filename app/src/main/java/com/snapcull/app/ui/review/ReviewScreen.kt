@@ -127,6 +127,12 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
                         deletedCount = cur.deletedCount + deletedCount,
                     )
                 )
+                runCatching {
+                    dao.addDaily(
+                        java.time.LocalDate.now().toEpochDay(),
+                        0, deletedCount, freedBytes,
+                    )
+                }
             }
             load()
         }

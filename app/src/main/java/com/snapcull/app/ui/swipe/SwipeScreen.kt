@@ -564,8 +564,21 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
             decidedStatus[item.displayItem.id] = status
             applyDecision(item, status)
         }
+        if (status == MediaStatus.KEEP || status == MediaStatus.TRASH_QUEUED) {
+            recordReviewed(targets.size)
+        }
         rebuildFiltered()
         _canUndo.value = true
+    }
+
+    /** Suma (o resta, en undo) fotos revisadas en las estadísticas diarias de hoy. */
+    private fun recordReviewed(delta: Int) {
+        if (delta == 0) return
+        appScope.launch {
+            persistMutex.withLock {
+                runCatching { dao.addDaily(java.time.LocalDate.now().toEpochDay(), delta, 0, 0L) }
+            }
+        }
     }
 
     fun undo() {
@@ -578,6 +591,9 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
             revertDecision(item, last.revertStatus)
             decidedIds.remove(item.displayItem.id)
             decidedStatus.remove(item.displayItem.id)
+        }
+        if (last.status == MediaStatus.KEEP || last.status == MediaStatus.TRASH_QUEUED) {
+            recordReviewed(-last.items.size)
         }
         rebuildFiltered()
         _canUndo.value = undoStack.isNotEmpty()

@@ -13,6 +13,7 @@ import com.snapcull.app.ui.folders.FoldersScreen
 import com.snapcull.app.ui.onboarding.OnboardingScreen
 import com.snapcull.app.ui.review.ReviewScreen
 import com.snapcull.app.ui.settings.SettingsScreen
+import com.snapcull.app.ui.stats.StatsScreen
 import com.snapcull.app.ui.swipe.SwipeScreen
 import com.snapcull.app.ui.types.TypesScreen
 
@@ -25,6 +26,7 @@ object Routes {
     const val DATES = "dates"
     const val TYPES = "types"
     const val FOLDERS = "folders"
+    const val STATS = "stats"
 
     fun swipe(deckId: String) = "swipe/$deckId"
 }
@@ -55,6 +57,7 @@ fun SnapCullApp() {
                 },
                 onOpenReview = { navController.navigate(Routes.REVIEW) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onOpenStats = { navController.navigate(Routes.STATS) },
             )
         }
         composable(Routes.DATES) {
@@ -87,7 +90,13 @@ fun SnapCullApp() {
             ReviewScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenStats = { navController.navigate(Routes.STATS) },
+            )
+        }
+        composable(Routes.STATS) {
+            StatsScreen(onBack = { navController.popBackStack() })
         }
     }
 }
