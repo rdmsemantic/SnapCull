@@ -1,5 +1,6 @@
 package com.snapcull.app.domain
 
+import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.MediaStoreRepository
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.db.MediaBlurEntity
@@ -19,6 +20,11 @@ import java.util.Locale
 
 const val DECK_DATE = "date"
 const val DECK_TYPE = "type"
+
+/** Ventana temporal para considerar dos fotos como posible ráfaga (modo similares). */
+private const val SIMILAR_WINDOW_MS = 10 * 60 * 1000L
+/** Máxima distancia de Hamming (de 64 bits) para considerar dos dHash similares. */
+private const val SIMILAR_MAX_DISTANCE = 10
 
 private val CATEGORY_IDS = mapOf(
     DeckType.GIF to "type_gif",
@@ -144,9 +150,14 @@ class DeckAggregator(
         }
 
         // Duplicados: siempre visible, pero SIN escanear en la carga inicial.
+        val analysisAll = analysisItems(all)
         val hashes = dao.allHashes().associateBy { it.mediaId }
-        val analyzed = isAnalyzed(all, hashes)
-        val dupGroups = if (analyzed) groupsFrom(all, hashes) else emptyList()
+        val analyzed = isAnalyzed(analysisAll, hashes)
+        val dupGroups = if (analyzed) {
+            groupsFor(analysisAll, hashes, settings.duplicateMode.value)
+        } else {
+            emptyList()
+        }
         val dupCount = dupGroups.sumOf { it.duplicateCount }
         val subtitle = when {
             !analyzed -> "Buscar fotos duplicadas"
@@ -182,9 +193,10 @@ class DeckAggregator(
             DeckType.MEMES, DeckType.DOWNLOADS ->
                 typeClassifier.categoriesFor(all)[deck.type] ?: emptyList()
             DeckType.BLURRY -> {
+                val analysisAll = analysisItems(all)
                 val blurMap = dao.allBlur().associateBy { it.mediaId }
-                if (isBlurAnalyzed(all, blurMap)) {
-                    blurryItemsFrom(all, blurMap, settings.blurSensitivity.value.threshold)
+                if (isBlurAnalyzed(analysisAll, blurMap)) {
+                    blurryItemsFrom(analysisAll, blurMap, settings.blurSensitivity.value.threshold)
                 } else {
                     emptyList()
                 }
@@ -234,9 +246,10 @@ class DeckAggregator(
         }.toMutableList()
 
         // Posiblemente borrosas: escaneo bajo demanda (como duplicados)
+        val analysisAll = analysisItems(all)
         val blurMap = dao.allBlur().associateBy { it.mediaId }
-        if (isBlurAnalyzed(all, blurMap)) {
-            val blurry = blurryItemsFrom(all, blurMap, settings.blurSensitivity.value.threshold)
+        if (isBlurAnalyzed(analysisAll, blurMap)) {
+            val blurry = blurryItemsFrom(analysisAll, blurMap, settings.blurSensitivity.value.threshold)
             decks.add(
                 Deck(
                     CATEGORY_IDS.getValue(DeckType.BLURRY), categoryTitle(DeckType.BLURRY),
@@ -259,13 +272,13 @@ class DeckAggregator(
     // --------------------------------------------------------------- borrosas
 
     suspend fun hasAnalyzedBlurry(): Boolean = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = analysisItems(repo.allItems())
         isBlurAnalyzed(all, dao.allBlur().associateBy { it.mediaId })
     }
 
     suspend fun scanBlurry(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
-            val all = repo.allItems()
+            val all = analysisItems(repo.allItems())
             val cached = dao.allBlur().associateBy { it.mediaId }
             val newScores = blurDetector.computeScores(all, cached, onProgress)
             if (newScores.isNotEmpty()) dao.upsertBlur(newScores)
@@ -360,30 +373,36 @@ class DeckAggregator(
         orphanBlur.chunked(500).forEach { dao.deleteBlur(it) }
     }
 
+    /** Ítems que participan en los análisis (duplicados y borrosas), sin carpetas excluidas. */
+    private fun analysisItems(all: List<MediaItem>): List<MediaItem> =
+        all.filter { !settings.isExcluded(it.relativePath) }
+
     /** ¿Se ha analizado ya la galería? (todos los hashes de imagen al día) */
     suspend fun hasAnalyzedDuplicates(): Boolean = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = analysisItems(repo.allItems())
         isAnalyzed(all, dao.allHashes().associateBy { it.mediaId })
     }
 
     /** Grupos de duplicados a partir de los hashes ya guardados (rápido, sin decodificar). */
-    suspend fun duplicateGroups(): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
-        groupsFrom(all, dao.allHashes().associateBy { it.mediaId })
+    suspend fun duplicateGroups(
+        mode: DuplicateMode = settings.duplicateMode.value,
+    ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
+        val all = analysisItems(repo.allItems())
+        groupsFor(all, dao.allHashes().associateBy { it.mediaId }, mode)
     }
 
     /**
      * Escanea duplicados: calcula los hashes que falten o estén desactualizados,
-     * los persiste y devuelve los grupos resultantes.
+     * los persiste y devuelve los grupos resultantes (en modo exacto).
      */
     suspend fun scanDuplicates(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        val all = repo.allItems()
+        val all = analysisItems(repo.allItems())
         val cached = dao.allHashes().associateBy { it.mediaId }
         val newHashes = detector.computeHashes(all, cached, onProgress)
         if (newHashes.isNotEmpty()) dao.upsertHashes(newHashes)
-        groupsFrom(all, dao.allHashes().associateBy { it.mediaId })
+        exactGroupsFrom(all, dao.allHashes().associateBy { it.mediaId })
     }
 
     private fun isAnalyzed(items: List<MediaItem>, hashes: Map<Long, MediaHashEntity>): Boolean {
@@ -395,31 +414,126 @@ class DeckAggregator(
         }
     }
 
-    /**
-     * Agrupa SOLO imágenes duplicadas (los vídeos quedan excluidos: la
-     * detección por metadatos daba falsos positivos y verificarlos exigiría
-     * analizar el vídeo completo).
-     */
-    private fun groupsFrom(
+    private fun groupsFor(
         items: List<MediaItem>,
         hashes: Map<Long, MediaHashEntity>,
-    ): List<DuplicateGroup> {
-        val images = items.filter { !it.isVideo }
+        mode: DuplicateMode,
+    ): List<DuplicateGroup> = when (mode) {
+        DuplicateMode.EXACT -> exactGroupsFrom(items, hashes)
+        DuplicateMode.SIMILAR -> similarGroupsFrom(items, hashes)
+    }
 
-        val imageGroups = images.mapNotNull { item ->
+    /** Imágenes con hash válido y actualizado. */
+    private fun validHashedImages(
+        items: List<MediaItem>,
+        hashes: Map<Long, MediaHashEntity>,
+    ): List<Pair<MediaItem, MediaHashEntity>> =
+        items.filter { !it.isVideo }.mapNotNull { item ->
             val h = hashes[item.id] ?: return@mapNotNull null
             if (h.colorBits < 0) return@mapNotNull null // no se pudo hashear
             if (h.sizeBytes != item.sizeBytes || h.dateTaken != item.dateTaken) return@mapNotNull null
-            item to (h.hash to h.colorBits)
-        }.groupBy({ it.second }, { it.first }).values
+            item to h
+        }
 
-        return imageGroups
+    /**
+     * Modo EXACTO: fotos visualmente idénticas (mismo dHash y color medio).
+     * Original = la más antigua.
+     */
+    private fun exactGroupsFrom(
+        items: List<MediaItem>,
+        hashes: Map<Long, MediaHashEntity>,
+    ): List<DuplicateGroup> =
+        validHashedImages(items, hashes)
+            .groupBy({ it.second.hash to it.second.colorBits }, { it.first })
+            .values
             .filter { it.size > 1 }
             .map { list ->
                 val sorted = list.sortedBy { it.dateTaken }
                 DuplicateGroup(original = sorted.first(), duplicates = sorted.drop(1))
             }
             .sortedByDescending { it.duplicateCount }
+
+    /**
+     * Modo SIMILARES: agrupa ráfagas / fotos casi iguales.
+     * - Unión primero de coincidencias exactas (aunque sean lejanas en el tiempo).
+     * - Pares dentro de una ventana de ±10 min con Hamming ≤ 10 bits y color próximo.
+     * - Original = la de mayor resolución (empate: la más antigua).
+     */
+    private fun similarGroupsFrom(
+        items: List<MediaItem>,
+        hashes: Map<Long, MediaHashEntity>,
+    ): List<DuplicateGroup> {
+        val pairs = validHashedImages(items, hashes)
+        val n = pairs.size
+        if (n < 2) return emptyList()
+
+        val parent = IntArray(n) { it }
+        fun find(x: Int): Int {
+            var r = x
+            while (parent[r] != r) r = parent[r]
+            var c = x
+            while (parent[c] != c) {
+                val p = parent[c]
+                parent[c] = r
+                c = p
+            }
+            return r
+        }
+        fun union(a: Int, b: Int) {
+            val ra = find(a); val rb = find(b)
+            if (ra != rb) parent[rb] = ra
+        }
+
+        // 1) coincidencias exactas (independientes de la fecha)
+        val exactMap = HashMap<Pair<Long, Int>, Int>()
+        for (i in 0 until n) {
+            val key = pairs[i].second.hash to pairs[i].second.colorBits
+            val prev = exactMap.put(key, i)
+            if (prev != null) union(prev, i)
+        }
+
+        // 2) pares cercanos en el tiempo
+        val ordered = pairs.indices.sortedBy { pairs[it].first.dateTaken }
+        for (a in ordered.indices) {
+            val ia = ordered[a]
+            val ta = pairs[ia].first.dateTaken
+            var b = a + 1
+            while (b < ordered.size) {
+                val ib = ordered[b]
+                val tb = pairs[ib].first.dateTaken
+                if (tb - ta > SIMILAR_WINDOW_MS) break
+                if (find(ia) != find(ib) && isSimilar(pairs[ia].second, pairs[ib].second)) {
+                    union(ia, ib)
+                }
+                b++
+            }
+        }
+
+        // 3) componentes conexas → grupos
+        val components = HashMap<Int, MutableList<MediaItem>>()
+        for (i in 0 until n) {
+            components.getOrPut(find(i)) { mutableListOf() }.add(pairs[i].first)
+        }
+
+        return components.values
+            .filter { it.size > 1 }
+            .map { comp ->
+                val original = comp.sortedWith(
+                    compareByDescending<MediaItem> { it.width.toLong() * it.height.toLong() }
+                        .thenBy { it.dateTaken }
+                ).first()
+                val dups = comp.filter { it.id != original.id }.sortedBy { it.dateTaken }
+                DuplicateGroup(original = original, duplicates = dups)
+            }
+            .sortedByDescending { it.duplicateCount }
+    }
+
+    private fun isSimilar(a: MediaHashEntity, b: MediaHashEntity): Boolean {
+        val dist = java.lang.Long.bitCount(a.hash xor b.hash)
+        if (dist > SIMILAR_MAX_DISTANCE) return false
+        fun diff(shift: Int): Int =
+            kotlin.math.abs(((a.colorBits shr shift) and 3) - ((b.colorBits shr shift) and 3))
+        return diff(4) <= 1 && diff(2) <= 1 && diff(0) <= 1
     }
 
     // ------------------------------------------------------------- utilidades

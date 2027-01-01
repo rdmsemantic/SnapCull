@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,10 +57,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+data class FolderEntry(val path: String, val photos: Int)
+
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = getApplication<SnapCullApplication>()
     private val dao = graph.database.mediaDao()
     private val settings = graph.settings
+    private val mediaStore = graph.mediaStore
 
     private val _stateCount = MutableStateFlow(0)
     val stateCount: StateFlow<Int> = _stateCount
@@ -66,12 +74,40 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val _stats = MutableStateFlow<StatsEntity?>(null)
     val stats: StateFlow<StatsEntity?> = _stats
 
+    private val _folders = MutableStateFlow<List<FolderEntry>>(emptyList())
+    val folders: StateFlow<List<FolderEntry>> = _folders
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val swipeThreshold: StateFlow<Float> = settings.swipeThreshold
     val blurSensitivity: StateFlow<BlurSensitivity> = settings.blurSensitivity
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
+    val excludedFolders: StateFlow<Set<String>> = settings.excludedFolders
 
-    init { refreshCounts() }
+    init {
+        refreshCounts()
+        loadFolders()
+    }
+
+    private fun loadFolders() {
+        viewModelScope.launch {
+            val items = runCatching { mediaStore.allItems() }.getOrDefault(emptyList())
+            _folders.value = items
+                .filter { !it.isVideo }
+                .groupBy { it.relativePath.trimEnd('/').ifBlank { "(raíz)" } }
+                .map { (path, list) -> FolderEntry(path, list.size) }
+                .sortedByDescending { it.photos }
+        }
+    }
+
+    fun toggleExcludedFolder(path: String) {
+        val cur = settings.excludedFolders.value
+        val next = if (path in cur) cur - path else cur + path
+        settings.setExcludedFolders(next)
+    }
+
+    fun clearExcludedFolders() {
+        settings.setExcludedFolders(emptySet())
+    }
 
     private fun refreshCounts() {
         viewModelScope.launch {
@@ -139,8 +175,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     val threshold by vm.swipeThreshold.collectAsState()
     val blurSensitivity by vm.blurSensitivity.collectAsState()
     val photosPerPage by vm.photosPerPage.collectAsState()
+    val folders by vm.folders.collectAsState()
+    val excludedFolders by vm.excludedFolders.collectAsState()
 
     var confirm by remember { mutableStateOf<ResetConfirmation?>(null) }
+    var showFoldersDialog by remember { mutableStateOf(false) }
 
     val versionName = remember {
         runCatching {
@@ -301,6 +340,19 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
 
+            Spacer(Modifier.height(12.dp))
+            Card(Modifier.fillMaxWidth()) {
+                SettingRow(
+                    title = "Carpetas excluidas",
+                    subtitle = if (excludedFolders.isEmpty()) {
+                        "Ninguna · todas las carpetas se analizan (duplicados y borrosas)"
+                    } else {
+                        "${excludedFolders.size} carpetas excluidas de duplicados y borrosas"
+                    },
+                    onClick = { showFoldersDialog = true },
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
 
             // -------------------------------------------------------- Acerca de
@@ -331,6 +383,62 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showFoldersDialog) {
+        AlertDialog(
+            onDismissRequest = { showFoldersDialog = false },
+            title = { Text("Carpetas excluidas") },
+            text = {
+                if (folders.isEmpty()) {
+                    Text("No hay carpetas de fotos.")
+                } else {
+                    Column {
+                        Text(
+                            "Las marcadas no se analizan en Duplicados ni en Posiblemente borrosas.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                            items(folders, key = { it.path }) { folder ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vm.toggleExcludedFolder(folder.path) }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = folder.path in excludedFolders,
+                                        onCheckedChange = { vm.toggleExcludedFolder(folder.path) },
+                                    )
+                                    Column(Modifier.padding(start = 4.dp)) {
+                                        Text(
+                                            folder.path,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            "${folder.photos} fotos",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFoldersDialog = false }) { Text("Cerrar") }
+            },
+            dismissButton = {
+                if (excludedFolders.isNotEmpty()) {
+                    TextButton(onClick = { vm.clearExcludedFolders() }) { Text("Quitar todas") }
+                }
+            },
+        )
     }
 
     confirm?.let { c ->

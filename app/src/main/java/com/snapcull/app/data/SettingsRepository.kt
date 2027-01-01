@@ -13,6 +13,9 @@ enum class BlurSensitivity(val threshold: Float) {
     HIGH(110f),
 }
 
+/** Modo de detección de duplicados de fotos. */
+enum class DuplicateMode { EXACT, SIMILAR }
+
 /**
  * Ajustes de usuario persistidos en SharedPreferences.
  */
@@ -43,6 +46,40 @@ class SettingsRepository(context: Context) {
         normalizePhotosPerPage(prefs.getInt(KEY_PHOTOS_PER_PAGE, 1))
     )
     val photosPerPage: StateFlow<Int> = _photosPerPage
+
+    private val _duplicateMode = MutableStateFlow(
+        runCatching { DuplicateMode.valueOf(prefs.getString(KEY_DUP_MODE, DuplicateMode.EXACT.name)!!) }
+            .getOrDefault(DuplicateMode.EXACT)
+    )
+    val duplicateMode: StateFlow<DuplicateMode> = _duplicateMode
+
+    fun setDuplicateMode(mode: DuplicateMode) {
+        _duplicateMode.value = mode
+        prefs.edit().putString(KEY_DUP_MODE, mode.name).apply()
+    }
+
+    /**
+     * Carpetas excluidas de los análisis (duplicados y borrosas).
+     * Se guardan normalizadas: ruta relativa sin '/' final.
+     */
+    private val _excludedFolders = MutableStateFlow(
+        (prefs.getString(KEY_EXCLUDED_FOLDERS, "") ?: "")
+            .split('\n')
+            .map { it.trimEnd('/') }
+            .filter { it.isNotBlank() }
+            .toSet()
+    )
+    val excludedFolders: StateFlow<Set<String>> = _excludedFolders
+
+    fun setExcludedFolders(folders: Set<String>) {
+        val norm = folders.map { it.trimEnd('/') }.filter { it.isNotBlank() }.toSet()
+        _excludedFolders.value = norm
+        prefs.edit().putString(KEY_EXCLUDED_FOLDERS, norm.joinToString("\n")).apply()
+    }
+
+    /** ¿La carpeta (relativePath) está excluida de los análisis? */
+    fun isExcluded(relativePath: String): Boolean =
+        relativePath.trimEnd('/') in _excludedFolders.value
 
     fun setPhotosPerPage(value: Int) {
         val v = normalizePhotosPerPage(value)
@@ -75,6 +112,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SWIPE_THRESHOLD = "swipe_threshold"
         private const val KEY_BLUR = "blur_sensitivity"
         private const val KEY_PHOTOS_PER_PAGE = "photos_per_page"
+        private const val KEY_DUP_MODE = "duplicate_mode"
+        private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)

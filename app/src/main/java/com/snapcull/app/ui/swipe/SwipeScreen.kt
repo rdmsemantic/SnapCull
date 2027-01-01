@@ -96,6 +96,7 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
 import com.snapcull.app.SnapCullApplication
+import com.snapcull.app.data.DuplicateMode
 import com.snapcull.app.data.db.MediaStateEntity
 import com.snapcull.app.data.model.Deck
 import com.snapcull.app.data.model.DeckType
@@ -191,6 +192,9 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = getApplication<SnapCullApplication>()
     private val dao = graph.database.mediaDao()
     private val aggregator = graph.deckAggregator
+    private val settings = graph.settings
+
+    val duplicateMode: StateFlow<DuplicateMode> = settings.duplicateMode
 
     private val _deck = MutableStateFlow<Deck?>(null)
     val deck: StateFlow<Deck?> = _deck
@@ -242,6 +246,29 @@ class SwipeViewModel(app: Application) : AndroidViewModel(app) {
     // para que no se cancelen si el usuario sale de la pantalla justo tras el swipe.
     private val appScope = graph.applicationScope
     private val persistMutex = Mutex()
+
+    /** Cambia entre duplicados exactos y similares; si estamos en Duplicados recalcula la lista. */
+    fun setDuplicateMode(mode: DuplicateMode) {
+        if (settings.duplicateMode.value == mode) return
+        settings.setDuplicateMode(mode)
+        if (_deck.value?.type != DeckType.DUPLICATES || _scanning.value) return
+        viewModelScope.launch {
+            val statuses = dao.all().associate { it.mediaId to it.status }
+            val list = aggregator.duplicateGroups(mode)
+                .filter { g ->
+                    when (statuses[g.original.id]) {
+                        MediaStatus.KEEP.name,
+                        MediaStatus.TRASH_QUEUED.name,
+                        MediaStatus.DELETED.name -> false
+                        else -> true
+                    }
+                }
+                .map { SwipeItem.Duplicates(it) }
+            allPending = list
+            rebuildFiltered()
+            refreshDateOptions()
+        }
+    }
 
     fun setFilterType(type: FilterType) = updateFilter(_filter.value.copy(type = type))
 
@@ -518,6 +545,7 @@ fun SwipeScreen(
     val availableMonths by vm.availableMonths.collectAsState()
     val photosPerPage by (context.applicationContext as SnapCullApplication)
         .settings.photosPerPage.collectAsState()
+    val duplicateMode by vm.duplicateMode.collectAsState()
 
     var infoItem by remember { mutableStateOf<SwipeItem?>(null) }
     var previewItem by remember { mutableStateOf<SwipeItem?>(null) }
@@ -612,6 +640,12 @@ fun SwipeScreen(
                 ActiveFilterSummary(
                     summary = filter.summary(),
                     onClear = { vm.clearFilters() },
+                )
+            }
+            if (isDuplicatesDeck && !scanning && deck != null) {
+                DuplicateModeRow(
+                    mode = duplicateMode,
+                    onChange = { vm.setDuplicateMode(it) },
                 )
             }
             if (!finished && !scanning) {
@@ -746,6 +780,34 @@ fun SwipeScreen(
                 onDecision = { item, status -> vm.decisionFor(item, status) },
             )
         }
+    }
+}
+
+@Composable
+private fun DuplicateModeRow(mode: DuplicateMode, onChange: (DuplicateMode) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = mode == DuplicateMode.EXACT,
+                onClick = { onChange(DuplicateMode.EXACT) },
+                label = { Text("Exactos") },
+            )
+            FilterChip(
+                selected = mode == DuplicateMode.SIMILAR,
+                onClick = { onChange(DuplicateMode.SIMILAR) },
+                label = { Text("Similares") },
+            )
+        }
+        Text(
+            if (mode == DuplicateMode.EXACT) {
+                "Fotos idénticas: conserva la más antigua."
+            } else {
+                "Ráfagas y fotos casi iguales: conserva la de mayor resolución."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
