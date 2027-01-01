@@ -1,13 +1,15 @@
 package com.snapcull.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.snapcull.app.data.AppPalette
 
-private val LightColors = lightColorScheme(
+private val GreenLight = lightColorScheme(
     primary = Color(0xFF2E7D32),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFB7F0B1),
@@ -29,9 +31,20 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFF737970),
     error = Color(0xFFC62828),
     onError = Color.White,
+    surfaceTint = Color(0xFF2E7D32),
+    inverseSurface = Color(0xFF2F312F),
+    inverseOnSurface = Color(0xFFF0F1EF),
+    inversePrimary = Color(0xFF81C784),
+    surfaceDim = Color(0xFFD8DED7),
+    surfaceBright = Color(0xFFF7FBF7),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF1F6F0),
+    surfaceContainer = Color(0xFFEBF1EA),
+    surfaceContainerHigh = Color(0xFFE5EBE4),
+    surfaceContainerHighest = Color(0xFFDFE5DE),
 )
 
-private val DarkColors = darkColorScheme(
+private val GreenDark = darkColorScheme(
     primary = Color(0xFF81C784),
     onPrimary = Color(0xFF0E2A12),
     primaryContainer = Color(0xFF1B5E20),
@@ -53,15 +66,254 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF8C938C),
     error = Color(0xFFEF9A9A),
     onError = Color(0xFF410001),
+    surfaceTint = Color(0xFF81C784),
+    inverseSurface = Color(0xFFE2E3E2),
+    inverseOnSurface = Color(0xFF2F312F),
+    inversePrimary = Color(0xFF2E7D32),
+    surfaceDim = Color(0xFF121312),
+    surfaceBright = Color(0xFF383A38),
+    surfaceContainerLowest = Color(0xFF0D0F0D),
+    surfaceContainerLow = Color(0xFF1A1B1A),
+    surfaceContainer = Color(0xFF1E201E),
+    surfaceContainerHigh = Color(0xFF282A28),
+    surfaceContainerHighest = Color(0xFF333533),
 )
+
+private val PurpleLight = lightColorScheme(
+    primary = Color(0xFF6A3FB5),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF7D4E8D),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF6D9FF),
+    onSecondaryContainer = Color(0xFF2F0A3B),
+    tertiary = Color(0xFFC62828),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDAD6),
+    onTertiaryContainer = Color(0xFF410001),
+    background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1B1B21),
+    surface = Color.White,
+    onSurface = Color(0xFF1B1B21),
+    surfaceVariant = Color(0xFFE7E0EC),
+    onSurfaceVariant = Color(0xFF49454F),
+    outline = Color(0xFF79747E),
+    error = Color(0xFFC62828),
+    onError = Color.White,
+    surfaceTint = Color(0xFF6A3FB5),
+    inverseSurface = Color(0xFF312F35),
+    inverseOnSurface = Color(0xFFF3EFF4),
+    inversePrimary = Color(0xFFD0BCFF),
+    surfaceDim = Color(0xFFDED8E1),
+    surfaceBright = Color(0xFFFBF8FF),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F2FA),
+    surfaceContainer = Color(0xFFF1ECF4),
+    surfaceContainerHigh = Color(0xFFECE6EF),
+    surfaceContainerHighest = Color(0xFFE6E0E9),
+)
+
+private val PurpleDark = darkColorScheme(
+    primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378B),
+    onPrimaryContainer = Color(0xFFEADDFF),
+    secondary = Color(0xFFE0B9EC),
+    onSecondary = Color(0xFF45204F),
+    secondaryContainer = Color(0xFF5D3867),
+    onSecondaryContainer = Color(0xFFF6D9FF),
+    tertiary = Color(0xFFEF9A9A),
+    onTertiary = Color(0xFF4A0A0A),
+    tertiaryContainer = Color(0xFF73342F),
+    onTertiaryContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF141218),
+    onBackground = Color(0xFFE6E0E9),
+    surface = Color(0xFF1D1B20),
+    onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF49454F),
+    onSurfaceVariant = Color(0xFFCAC4D0),
+    outline = Color(0xFF938F99),
+    error = Color(0xFFEF9A9A),
+    onError = Color(0xFF410001),
+    surfaceTint = Color(0xFFD0BCFF),
+    inverseSurface = Color(0xFFE6E0E9),
+    inverseOnSurface = Color(0xFF312F35),
+    inversePrimary = Color(0xFF6A3FB5),
+    surfaceDim = Color(0xFF141218),
+    surfaceBright = Color(0xFF3B383E),
+    surfaceContainerLowest = Color(0xFF0E0D10),
+    surfaceContainerLow = Color(0xFF1D1B20),
+    surfaceContainer = Color(0xFF211F25),
+    surfaceContainerHigh = Color(0xFF2B2930),
+    surfaceContainerHighest = Color(0xFF36343B),
+)
+
+private val OrangeLight = lightColorScheme(
+    primary = Color(0xFFB85C00),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDCC2),
+    onPrimaryContainer = Color(0xFF3B1B00),
+    secondary = Color(0xFF8B5000),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFDCBE),
+    onSecondaryContainer = Color(0xFF2E1500),
+    tertiary = Color(0xFFC62828),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDAD6),
+    onTertiaryContainer = Color(0xFF410001),
+    background = Color(0xFFFFF8F3),
+    onBackground = Color(0xFF201A17),
+    surface = Color.White,
+    onSurface = Color(0xFF201A17),
+    surfaceVariant = Color(0xFFF1DFD1),
+    onSurfaceVariant = Color(0xFF52443A),
+    outline = Color(0xFF85746A),
+    error = Color(0xFFC62828),
+    onError = Color.White,
+    surfaceTint = Color(0xFFB85C00),
+    inverseSurface = Color(0xFF362F2B),
+    inverseOnSurface = Color(0xFFFBEEE6),
+    inversePrimary = Color(0xFFFFB77A),
+    surfaceDim = Color(0xFFE6D7CC),
+    surfaceBright = Color(0xFFFFF8F3),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFFF8F3),
+    surfaceContainer = Color(0xFFF9F0EA),
+    surfaceContainerHigh = Color(0xFFF3EAE4),
+    surfaceContainerHighest = Color(0xFFEDE0D8),
+)
+
+private val OrangeDark = darkColorScheme(
+    primary = Color(0xFFFFB77A),
+    onPrimary = Color(0xFF4A2800),
+    primaryContainer = Color(0xFF6B3A00),
+    onPrimaryContainer = Color(0xFFFFDCC2),
+    secondary = Color(0xFFE7BFA3),
+    onSecondary = Color(0xFF442A15),
+    secondaryContainer = Color(0xFF5D4028),
+    onSecondaryContainer = Color(0xFFFFDCBE),
+    tertiary = Color(0xFFEF9A9A),
+    onTertiary = Color(0xFF4A0A0A),
+    tertiaryContainer = Color(0xFF73342F),
+    onTertiaryContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF1A120D),
+    onBackground = Color(0xFFEFE0D8),
+    surface = Color(0xFF211913),
+    onSurface = Color(0xFFEFE0D8),
+    surfaceVariant = Color(0xFF52443A),
+    onSurfaceVariant = Color(0xFFD7C2B8),
+    outline = Color(0xFFA08D82),
+    error = Color(0xFFEF9A9A),
+    onError = Color(0xFF410001),
+    surfaceTint = Color(0xFFFFB77A),
+    inverseSurface = Color(0xFFEFE0D8),
+    inverseOnSurface = Color(0xFF362F2B),
+    inversePrimary = Color(0xFFB85C00),
+    surfaceDim = Color(0xFF1A120D),
+    surfaceBright = Color(0xFF413630),
+    surfaceContainerLowest = Color(0xFF140E0A),
+    surfaceContainerLow = Color(0xFF211913),
+    surfaceContainer = Color(0xFF261D17),
+    surfaceContainerHigh = Color(0xFF30261F),
+    surfaceContainerHighest = Color(0xFF3B302A),
+)
+
+private val BlueLight = lightColorScheme(
+    primary = Color(0xFF1D5FBF),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD4E3FF),
+    onPrimaryContainer = Color(0xFF001C3A),
+    secondary = Color(0xFF00639B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCDE5FF),
+    onSecondaryContainer = Color(0xFF001D33),
+    tertiary = Color(0xFFC62828),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDAD6),
+    onTertiaryContainer = Color(0xFF410001),
+    background = Color(0xFFF7FAFF),
+    onBackground = Color(0xFF191C20),
+    surface = Color.White,
+    onSurface = Color(0xFF191C20),
+    surfaceVariant = Color(0xFFDDE3EA),
+    onSurfaceVariant = Color(0xFF41474E),
+    outline = Color(0xFF71787E),
+    error = Color(0xFFC62828),
+    onError = Color.White,
+    surfaceTint = Color(0xFF1D5FBF),
+    inverseSurface = Color(0xFF2E3135),
+    inverseOnSurface = Color(0xFFEFF1F6),
+    inversePrimary = Color(0xFFAAC7FF),
+    surfaceDim = Color(0xFFD5DAE3),
+    surfaceBright = Color(0xFFF7FAFF),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF0F4FB),
+    surfaceContainer = Color(0xFFE9EEF6),
+    surfaceContainerHigh = Color(0xFFE3E8F0),
+    surfaceContainerHighest = Color(0xFFDDE3EA),
+)
+
+private val BlueDark = darkColorScheme(
+    primary = Color(0xFFAAC7FF),
+    onPrimary = Color(0xFF00306A),
+    primaryContainer = Color(0xFF00458F),
+    onPrimaryContainer = Color(0xFFD4E3FF),
+    secondary = Color(0xFF96CCFF),
+    onSecondary = Color(0xFF003354),
+    secondaryContainer = Color(0xFF004B79),
+    onSecondaryContainer = Color(0xFFCDE5FF),
+    tertiary = Color(0xFFEF9A9A),
+    onTertiary = Color(0xFF4A0A0A),
+    tertiaryContainer = Color(0xFF73342F),
+    onTertiaryContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF111318),
+    onBackground = Color(0xFFE1E2E8),
+    surface = Color(0xFF191C20),
+    onSurface = Color(0xFFE1E2E8),
+    surfaceVariant = Color(0xFF41474E),
+    onSurfaceVariant = Color(0xFFC1C7CE),
+    outline = Color(0xFF8B9198),
+    error = Color(0xFFEF9A9A),
+    onError = Color(0xFF410001),
+    surfaceTint = Color(0xFFAAC7FF),
+    inverseSurface = Color(0xFFE1E2E8),
+    inverseOnSurface = Color(0xFF2E3135),
+    inversePrimary = Color(0xFF1D5FBF),
+    surfaceDim = Color(0xFF111318),
+    surfaceBright = Color(0xFF373A3F),
+    surfaceContainerLowest = Color(0xFF0C0E11),
+    surfaceContainerLow = Color(0xFF191C20),
+    surfaceContainer = Color(0xFF1D2024),
+    surfaceContainerHigh = Color(0xFF272A2E),
+    surfaceContainerHighest = Color(0xFF32353A),
+)
+
+/** Color representativo de cada paleta (para las muestras en Ajustes). */
+val AppPalette.swatchColor: Color
+    get() = when (this) {
+        AppPalette.VERDE -> Color(0xFF2E7D32)
+        AppPalette.MORADO -> Color(0xFF6A3FB5)
+        AppPalette.NARANJA -> Color(0xFFB85C00)
+        AppPalette.AZUL -> Color(0xFF1D5FBF)
+    }
+
+private fun colorSchemeFor(palette: AppPalette, dark: Boolean): ColorScheme =
+    when (palette) {
+        AppPalette.VERDE -> if (dark) GreenDark else GreenLight
+        AppPalette.MORADO -> if (dark) PurpleDark else PurpleLight
+        AppPalette.NARANJA -> if (dark) OrangeDark else OrangeLight
+        AppPalette.AZUL -> if (dark) BlueDark else BlueLight
+    }
 
 @Composable
 fun SnapCullTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    palette: AppPalette = AppPalette.VERDE,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colorSchemeFor(palette, darkTheme),
         shapes = SnapCullShapes,
         content = content,
     )

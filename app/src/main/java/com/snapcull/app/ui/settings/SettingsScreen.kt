@@ -4,8 +4,12 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,8 +54,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.snapcull.app.SnapCullApplication
+import com.snapcull.app.data.AppPalette
 import com.snapcull.app.data.BlurSensitivity
 import com.snapcull.app.data.db.StatsEntity
+import com.snapcull.app.ui.theme.swatchColor
 import com.snapcull.app.util.formatBytes
 import com.snapcull.app.data.SettingsRepository
 import com.snapcull.app.data.ThemeMode
@@ -81,6 +88,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val folders: StateFlow<List<FolderEntry>> = _folders
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
+    val appPalette: StateFlow<AppPalette> = settings.appPalette
     val swipeThreshold: StateFlow<Float> = settings.swipeThreshold
     val blurSensitivity: StateFlow<BlurSensitivity> = settings.blurSensitivity
     val photosPerPage: StateFlow<Int> = settings.photosPerPage
@@ -172,6 +180,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
+    fun setAppPalette(palette: AppPalette) = settings.setAppPalette(palette)
     fun setSwipeThreshold(value: Float) = settings.setSwipeThreshold(value)
     fun setBlurSensitivity(value: BlurSensitivity) = settings.setBlurSensitivity(value)
     fun setPhotosPerPage(value: Int) = settings.setPhotosPerPage(value)
@@ -192,6 +201,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
     val stats by vm.stats.collectAsState()
     val geoCount by vm.geoCount.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
+    val appPalette by vm.appPalette.collectAsState()
     val threshold by vm.swipeThreshold.collectAsState()
     val blurSensitivity by vm.blurSensitivity.collectAsState()
     val photosPerPage by vm.photosPerPage.collectAsState()
@@ -299,6 +309,46 @@ fun SettingsScreen(onBack: () -> Unit, onOpenStats: () -> Unit) {
                     onClick = { vm.setThemeMode(ThemeMode.DARK) },
                     label = { Text("Oscuro") },
                 )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text("Color de la app", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (p in AppPalette.entries) {
+                    val selected = appPalette == p
+                    Column(
+                        modifier = Modifier.clickable { vm.setAppPalette(p) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(p.swatchColor, CircleShape)
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(
+                                            3.dp,
+                                            MaterialTheme.colorScheme.onSurface,
+                                            CircleShape,
+                                        )
+                                    } else {
+                                        Modifier.border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outline,
+                                            CircleShape,
+                                        )
+                                    }
+                                ),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            p.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(24.dp))

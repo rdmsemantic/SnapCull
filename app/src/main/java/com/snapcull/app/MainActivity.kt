@@ -18,12 +18,13 @@ class MainActivity : ComponentActivity() {
         val app = application as SnapCullApplication
         setContent {
             val themeMode by app.settings.themeMode.collectAsState()
+            val appPalette by app.settings.appPalette.collectAsState()
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            SnapCullTheme(darkTheme = darkTheme) {
+            SnapCullTheme(darkTheme = darkTheme, palette = appPalette) {
                 SnapCullApp()
             }
         }

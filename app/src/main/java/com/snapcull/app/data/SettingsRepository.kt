@@ -10,6 +10,11 @@ import java.util.Calendar
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Paleta de color de la app (independiente del modo claro/oscuro). */
+enum class AppPalette(val label: String) {
+    VERDE("Verde"), MORADO("Morado"), NARANJA("Naranja"), AZUL("Azul"),
+}
+
 /** Sensibilidad de detección de fotos borrosas: a mayor umbral, más fotos se marcan. */
 enum class BlurSensitivity(val threshold: Float) {
     LOW(30f),
@@ -36,6 +41,17 @@ class SettingsRepository(context: Context) {
             .getOrDefault(ThemeMode.SYSTEM)
     )
     val themeMode: StateFlow<ThemeMode> = _themeMode
+
+    private val _appPalette = MutableStateFlow(
+        runCatching { AppPalette.valueOf(prefs.getString(KEY_PALETTE, AppPalette.VERDE.name)!!) }
+            .getOrDefault(AppPalette.VERDE)
+    )
+    val appPalette: StateFlow<AppPalette> = _appPalette
+
+    fun setAppPalette(palette: AppPalette) {
+        _appPalette.value = palette
+        prefs.edit().putString(KEY_PALETTE, palette.name).apply()
+    }
 
     private val _swipeThreshold = MutableStateFlow(
         prefs.getFloat(KEY_SWIPE_THRESHOLD, THRESHOLD_MEDIUM)
@@ -211,6 +227,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_EXCLUDE_FROM_DECKS = "exclude_folders_from_decks"
         private const val KEY_DEFAULT_FILTER = "default_filter"
         private const val KEY_WEEK_MONDAY = "week_starts_monday"
+        private const val KEY_PALETTE = "theme_palette"
 
         /** Opciones válidas de fotos por pantalla (1 = modo deslizar). */
         val PHOTOS_PER_PAGE_OPTIONS = listOf(1, 2, 4, 6)
