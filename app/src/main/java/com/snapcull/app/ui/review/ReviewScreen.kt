@@ -205,7 +205,11 @@ fun ReviewScreen(onBack: () -> Unit) {
     ) { inner ->
         if (state.items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
-                Text("No hay elementos en la cola de borrado.")
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("No hay elementos en la cola de borrado.")
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = onBack) { Text("Volver") }
+                }
             }
         } else {
             Column(Modifier.fillMaxSize().padding(inner)) {
@@ -226,19 +230,34 @@ fun ReviewScreen(onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                val nothingSelected = state.selected.isEmpty()
                 Text(
-                    "Espacio a liberar: ${formatBytes(totalBytes)}",
+                    if (nothingSelected) {
+                        "Se conservarán los ${state.items.size} elementos de la cola."
+                    } else {
+                        "Espacio a liberar: ${formatBytes(totalBytes)}"
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Button(
-                    onClick = performTrash,
-                    enabled = state.selected.isNotEmpty(),
+                    onClick = {
+                        // Sin nada seleccionado: confirma que no se borra ninguno (todos pasan a KEEP).
+                        if (nothingSelected) vm.confirmMarked(emptySet()) else performTrash()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
                 ) {
-                    Text("Borrar ${state.selected.size} elementos")
+                    val count = state.selected.size
+                    val total = state.items.size
+                    Text(
+                        when {
+                            nothingSelected -> "No borrar ninguno"
+                            count == total -> "Borrar $count elementos"
+                            else -> "Borrar $count de $total"
+                        }
+                    )
                 }
             }
         }
